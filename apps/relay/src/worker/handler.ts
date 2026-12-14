@@ -1,7 +1,12 @@
 import { parsePushRequest, validateRoomTicket } from "@pibot/link/room";
 import { readBody } from "../push/body.ts";
 import { sendExpo } from "../push/expo.ts";
-import { isHarmonyPushToken, sendHarmonyPush } from "../push/harmony.ts";
+import {
+  isHarmonyPushToken,
+  parseHarmonyServiceAccount,
+  sendHarmonyPush,
+  signHarmonyPushJwt,
+} from "../push/harmony.ts";
 import { relayRole } from "../room/attachment.ts";
 import { countConnection, readStats } from "../stats/stats.ts";
 import { bounded } from "./deadline.ts";
@@ -24,12 +29,19 @@ export function createRelay(expoTransport: typeof fetch = fetch) {
             return new Response(null, { status: 429 });
 
           if (isHarmonyPushToken(push.expoToken)) {
-            if (!env.HARMONY_PUSH_PROJECT_ID || !env.HARMONY_PUSH_ACCESS_TOKEN)
-              return new Response(null, { status: 503 });
+            let projectId = env.HARMONY_PUSH_PROJECT_ID;
+            let accessToken = env.HARMONY_PUSH_ACCESS_TOKEN;
+            if (env.HARMONY_PUSH_SERVICE_ACCOUNT_JSON) {
+              const account = parseHarmonyServiceAccount(env.HARMONY_PUSH_SERVICE_ACCOUNT_JSON);
+              if (!account) return new Response(null, { status: 503 });
+              projectId = projectId || account.project_id;
+              accessToken = await signHarmonyPushJwt(account);
+            }
+            if (!projectId || !accessToken) return new Response(null, { status: 503 });
             const sent = await sendHarmonyPush(
               push,
-              env.HARMONY_PUSH_PROJECT_ID,
-              env.HARMONY_PUSH_ACCESS_TOKEN,
+              projectId,
+              accessToken,
               signal,
               expoTransport,
             );

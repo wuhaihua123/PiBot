@@ -19,6 +19,7 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate<number>('colorMode', sysMode);
     AppStorage.setOrCreate<string>('systemLanguage', sysLang);
     this.captureIncomingShare(want, store);
+    this.captureIncomingPush(want, store);
     store.bootstrap();
   }
 
@@ -26,7 +27,9 @@ export default class EntryAbility extends UIAbility {
     const store = PiBotStore.get();
     if (this.captureIncomingShare(want, store) && this.windowStage) {
       this.windowStage.loadContent('pages/ShareReceivePage');
+      return;
     }
+    this.captureIncomingPush(want, store);
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
@@ -94,5 +97,18 @@ export default class EntryAbility extends UIAbility {
       uris,
     };
     return true;
+  }
+
+  private captureIncomingPush(want: Want, store: PiBotStore): boolean {
+    const params = want.parameters;
+    if (!params) {
+      return false;
+    }
+    const kind = params['kind'] as string | undefined;
+    if (kind === 'approval' || kind === 'run_done' || kind === 'run_failed') {
+      store.handlePushTap(kind);
+      return true;
+    }
+    return false;
   }
 }

@@ -58,6 +58,12 @@
         "reason": "$string:perm_camera_reason",
         "usedScene": { "abilities": ["EntryAbility"], "when": "inuse" }
       }
+    ],
+    "metadata": [
+      {
+        "name": "client_id",
+        "value": "6917624189228681421"
+      }
     ]
   }
 }

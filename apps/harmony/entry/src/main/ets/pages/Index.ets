@@ -93,6 +93,10 @@ struct Index {
     this.routineProposals = store.routineProposals.slice();
     this.heldPlans = store.heldPlans.slice();
     this.uiLang = getLanguage();
+    const pushTab = store.consumePendingPushTab();
+    if (pushTab !== null) {
+      this.currentTab = pushTab;
+    }
   }
 
   private activeComputer(): PairedComputerView | null {

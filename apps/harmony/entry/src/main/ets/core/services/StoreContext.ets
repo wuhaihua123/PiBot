@@ -66,6 +66,7 @@ export interface StoreContext {
   records: Array<RecordItemView>;
   recordsSyncedAt: string;
   notificationsEnabled: boolean;
+  notificationPermissionGranted: boolean;
   pushAvailability: 'ready' | 'unconfigured' | 'unsupported';
   languagePref: 'system' | 'zh' | 'en';
   languagePacks: Array<LanguagePackEntryView>;

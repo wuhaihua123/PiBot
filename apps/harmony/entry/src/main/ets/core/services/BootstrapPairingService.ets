@@ -130,9 +130,13 @@ export class BootstrapPairingService {
 
     this.ctx.notify();
     this.ctx.registerNetMonitor();
-    // Probe Push Kit availability in the background so it never delays startup or WebSocket connect.
+    // Probe Push Kit availability and notification permission in the background.
     this.ctx.pushLiveView.availability().then((avail) => {
       this.ctx.pushAvailability = avail;
+      this.ctx.notify();
+    });
+    this.ctx.pushLiveView.isNotificationEnabled().then((granted) => {
+      this.ctx.notificationPermissionGranted = granted;
       this.ctx.notify();
     });
     if (this.ctx.activeComputerId) {

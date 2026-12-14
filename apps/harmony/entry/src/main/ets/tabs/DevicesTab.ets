@@ -26,6 +26,7 @@ export struct DevicesTab {
   @State lastRttMs: number = -1;
   @State privacyExpanded: boolean = false;
   @State notificationsEnabled: boolean = true;
+  @State notificationPermissionGranted: boolean = true;
   @State pushAvailability: string = 'unconfigured';
   @State pushRegistered: boolean = false;
   @State languagePref: 'system' | 'zh' | 'en' = 'system';
@@ -59,6 +60,7 @@ export struct DevicesTab {
     this.desktopVersion = store.desktopVersion;
     this.lastRttMs = store.lastRttMs;
     this.notificationsEnabled = store.notificationsEnabled;
+    this.notificationPermissionGranted = store.notificationPermissionGranted;
     this.pushAvailability = store.pushAvailability;
     this.pushRegistered = store.pushRegistered;
     this.languagePref = store.languagePref;
@@ -93,6 +95,7 @@ export struct DevicesTab {
     if (this.pushAvailability === 'unconfigured') return 'pushNotSetUp';
     if (this.pushAvailability !== 'ready') return 'pushNoDevice';
     if (!this.notificationsEnabled) return 'pushOff';
+    if (!this.notificationPermissionGranted) return 'notifyBlocked';
     return this.pushRegistered ? 'pushOn' : 'pushPending';
   }
 

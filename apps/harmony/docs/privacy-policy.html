@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pi Bot（HarmonyOS 版）隐私政策</title>
+  <style>
+    body { font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", sans-serif; line-height: 1.75; color: #1f2328; max-width: 780px; margin: 0 auto; padding: 32px 20px; }
+    h1 { font-size: 1.75rem; margin-bottom: 0.4rem; }
+    h2 { font-size: 1.15rem; margin-top: 1.8rem; border-bottom: 1px solid #e5e7eb; padding-bottom: 6px; }
+    p, li { font-size: 0.96rem; }
+    .meta { color: #57606a; font-size: 0.9rem; margin-bottom: 1.5rem; }
+    table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: 0.92rem; }
+    th, td { border: 1px solid #d0d7de; padding: 8px 10px; text-align: left; }
+    th { background: #f6f8fa; }
+  </style>
+</head>
+<body>
+  <h1>Pi Bot（HarmonyOS 版）隐私政策</h1>
+  <p class="meta">应用包名：<code>space.pibot.app</code> · 更新日期：2026-12-11</p>
+
+  <p>感谢您使用 <strong>Pi Bot</strong>（HarmonyOS 客户端，以下简称“本应用”）。我们高度重视您的个人信息与隐私安全。本应用是一款与您个人电脑端 Pi Bot 桌面应用配对使用的端到端加密伴侣客户端。在您使用本应用前，请仔细阅读本隐私政策。</p>
+
+  <h2>一、我们收集和使用的信息</h2>
+  <ul>
+    <li><strong>设备配对与端到端加密通信</strong>：扫码配对后，手机端与您的电脑端通过端到端加密通道（Noise 协议）传输对话、任务和审批数据。中继服务仅转发密文，不存储、不解密您的对话明文内容。</li>
+    <li><strong>推送令牌（Push Token）</strong>：为在应用后台或离线时向您发送审批提醒与任务状态通知，本应用会获取华为推送服务（Push Kit）生成的匿名 Push Token，并仅向您配对的桌面端与中继服务注册用于下发不含敏感明文的通知提醒。</li>
+    <li><strong>本地数据存储</strong>：配对密钥、会话缓存与本地记录仅保存在您设备本地的安全存储（Asset Store / SQLite）中。</li>
+  </ul>
+
+  <h2>二、权限用途说明</h2>
+  <table>
+    <thead>
+      <tr><th>系统权限</th><th>使用目的</th><th>是否必需</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>网络权限（INTERNET / GET_NETWORK_INFO / GET_WIFI_INFO）</td><td>与您的桌面端建立局域网直连或加密中继连接，并接收推送通知</td><td>核心功能必需</td></tr>
+      <tr><td>相机权限（CAMERA）</td><td>扫描电脑端 Pi Bot 展示的配对二维码，仅在您点击扫码时调用，不保存或上传照片</td><td>可选，仅扫码配对时申请</td></tr>
+      <tr><td>生物识别权限（ACCESS_BIOMETRIC）</td><td>在您开启安全确认后，通过系统人脸/指纹验证危险操作审批；生物特征仅在系统安全区校验，本应用无法获取</td><td>可选，仅安全审批时申请</td></tr>
+    </tbody>
+  </table>
+
+  <h2>三、接入的第三方 SDK 说明</h2>
+  <ul>
+    <li><strong>华为推送服务（Huawei Push Kit）</strong>：由华为软件技术有限公司提供，用于向 HarmonyOS 设备下发消息推送通知。收集信息类型包括应用基本信息、设备级推送令牌（Push Token）及网络状态。隐私政策详见：<a href="https://developer.huawei.com/consumer/cn/doc/HMSCore-Guides/sdk-data-security-0000001050042177" target="_blank" rel="noopener">华为 Push Kit 隐私声明</a>。</li>
+  </ul>
+
+  <h2>四、信息存储、删除与您的权利</h2>
+  <p>您的聊天与审批数据默认保存在本地设备中。您可以随时在应用内解除设备配对、清除本地数据，或通过系统设置撤销相机/生物识别权限、关闭通知推送，或直接卸载本应用以删除本地全部数据。</p>
+
+  <h2>五、联系我们</h2>
+  <p>如您对本隐私政策或个人信息保护有任何疑问、建议或投诉，请访问 <a href="https://pibot.space/privacy/" target="_blank" rel="noopener">https://pibot.space/privacy/</a> 获取更多信息与联系方式。</p>
+</body>
+</html>

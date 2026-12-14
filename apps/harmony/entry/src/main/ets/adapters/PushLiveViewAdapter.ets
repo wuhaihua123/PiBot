@@ -1,3 +1,4 @@
+import { common } from '@kit.AbilityKit';
 import { pushService } from '@kit.PushKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { liveViewManager } from '@kit.LiveViewKit';
@@ -23,7 +24,32 @@ export interface LiveViewPayload {
  * Live View Kit (实况窗) task progress cards mirroring Pi Bot Desktop Live Island.
  */
 export class PushLiveViewAdapter {
+  private readonly context: common.UIAbilityContext;
   private activeLiveViewId: number | null = null;
+
+  constructor(context: common.UIAbilityContext) {
+    this.context = context;
+  }
+
+  async isNotificationEnabled(): Promise<boolean> {
+    try {
+      return await notificationManager.isNotificationEnabled();
+    } catch {
+      return false;
+    }
+  }
+
+  async requestNotificationPermission(): Promise<boolean> {
+    if (await this.isNotificationEnabled()) {
+      return true;
+    }
+    try {
+      await notificationManager.requestEnableNotification(this.context);
+    } catch {
+      // Rejected by user or previously denied (e.g. 1600004); re-check state below.
+    }
+    return await this.isNotificationEnabled();
+  }
 
   async availability(): Promise<'ready' | 'unconfigured' | 'unsupported'> {
     try {

@@ -143,13 +143,16 @@ export class PiBotStore implements StoreContext {
   records: Array<RecordItemView> = [];
   recordsSyncedAt: string = '';
   notificationsEnabled: boolean = true;
+  notificationPermissionGranted: boolean = false;
   pushAvailability: 'ready' | 'unconfigured' | 'unsupported' = 'unconfigured';
   pushRegistered: boolean = false;
+  private notificationPermissionAsked: boolean = false;
   languagePref: 'system' | 'zh' | 'en' = 'system';
   languagePacks: Array<LanguagePackEntryView> = [];
   activeLanguagePackLocale: string = '';
   appearancePref: 'system' | 'light' | 'dark' = 'system';
   pendingShare: SharedIncomingPayload | null = null;
+  pendingPushTab: number | null = null;
   offlineManifest: OfflineManifestData | null = null;
   offlineLedger: Array<OfflineLedgerEntry> = [];
   todoQueue: Array<QueuedTodoOp> = [];
@@ -176,7 +179,7 @@ export class PiBotStore implements StoreContext {
     this.userAuth = new UserAuthAdapter();
     this.network = new NetworkAdapter(context);
     this.scanner = new ScanAdapter(context);
-    this.pushLiveView = new PushLiveViewAdapter();
+    this.pushLiveView = new PushLiveViewAdapter(context);
     this.mediaFiles = new MediaFileShareAdapter(context);
     this.sms = new SmsUnsupportedAdapter();
     this.webrtc = new WebRtcAdapter();
@@ -432,7 +435,7 @@ export class PiBotStore implements StoreContext {
       foreground,
       language: getLanguage(),
     };
-    if (!this.notificationsEnabled) {
+    if (!this.notificationsEnabled || !this.notificationPermissionGranted) {
       params.pushToken = null;
     } else if (this.pushToken) {
       params.pushToken = this.pushToken;
@@ -446,6 +449,22 @@ export class PiBotStore implements StoreContext {
     }
   }
 
+  private async syncNotificationPermission(allowPrompt: boolean): Promise<boolean> {
+    let granted = await this.pushLiveView.isNotificationEnabled();
+    if (
+      !granted &&
+      allowPrompt &&
+      this.isForeground &&
+      this.notificationsEnabled &&
+      !this.notificationPermissionAsked
+    ) {
+      this.notificationPermissionAsked = true;
+      granted = await this.pushLiveView.requestNotificationPermission();
+    }
+    this.notificationPermissionGranted = granted;
+    return granted;
+  }
+
   private async registerHarmonyPush(): Promise<void> {
     if (!this.session) {
       this.pushRegistered = false;
@@ -453,8 +472,19 @@ export class PiBotStore implements StoreContext {
       return;
     }
     if (!this.notificationsEnabled) {
+      this.notificationPermissionGranted = await this.pushLiveView.isNotificationEnabled();
       await this.sendSessionUpdate(this.isForeground);
       this.pushRegistered = false;
+      this.notify();
+      return;
+    }
+    // Aligned with iOS/Android (NotificationsProvider.tsx): ask once a paired computer has
+    // notifications enabled and the app is on screen, so the push token can register right away.
+    const granted = await this.syncNotificationPermission(true);
+    if (!granted) {
+      this.pushToken = null;
+      this.pushRegistered = false;
+      await this.sendSessionUpdate(this.isForeground);
       this.notify();
       return;
     }
@@ -476,6 +506,7 @@ export class PiBotStore implements StoreContext {
     this.notificationsEnabled = enabled;
     await this.sqlite.put(KEY_NOTIFY_ENABLED, enabled ? '1' : '0');
     if (enabled) {
+      this.notificationPermissionAsked = false;
       await this.registerHarmonyPush();
     } else {
       // Clear the token on the desktop too, not only the local switch.
@@ -695,11 +726,41 @@ export class PiBotStore implements StoreContext {
     }
   }
 
+  handlePushTap(kind: string): void {
+    // Aligned with iOS/Android (NotificationsProvider.tsx): approval -> Approvals tab (3),
+    // task completions/failures -> Tasks tab (2).
+    const tabIndex = kind === 'approval' ? 3 : 2;
+    this.pendingPushTab = tabIndex;
+    this.notify();
+    if (this.session) {
+      this.refreshDesktopState();
+    }
+  }
+
+  consumePendingPushTab(): number | null {
+    const tab = this.pendingPushTab;
+    if (tab !== null) {
+      this.pendingPushTab = null;
+    }
+    return tab;
+  }
+
   onForeground(): void {
     this.isForeground = true;
     this.reconnectAttempt = 0;
     this.cancelReconnect();
     this.cancelBackgroundSuspendDelay();
+    // Re-check system notification permission in case the user toggled it in system settings.
+    this.pushLiveView.isNotificationEnabled().then((granted) => {
+      const changed = granted !== this.notificationPermissionGranted;
+      this.notificationPermissionGranted = granted;
+      if (changed) {
+        this.notify();
+        if (this.session) {
+          this.registerHarmonyPush();
+        }
+      }
+    }).catch(() => {});
     if (this.activeComputerId && (!this.session || this.connectionPath === 'offline')) {
       this.connectActive();
     } else if (this.session) {
