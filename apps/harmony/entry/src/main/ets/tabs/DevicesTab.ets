@@ -1,10 +1,15 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { pasteboard } from '@kit.BasicServicesKit';
 import { router } from '@kit.ArkUI';
 import { DeviceLinkCard } from '../components/DeviceLinkCard';
 import { PiBotIcon } from '../components/PiBotIcon';
 import { SettingIconRowView } from '../components/SettingIconRowView';
 import { getLanguage, t, t1 } from '../core/I18n';
-import { LanguagePackEntryView, PairedComputerView } from '../core/model/ViewModels';
+import {
+  LanguagePackEntryView,
+  LinkDiagnosticsView,
+  PairedComputerView,
+} from '../core/model/ViewModels';
 import { PiBotStore } from '../core/PiBotStore';
 import { PiBotColors, resolveColors } from '../core/ThemeTokens';
 
@@ -33,6 +38,17 @@ export struct DevicesTab {
   @State languagePacks: Array<LanguagePackEntryView> = [];
   @State activeLanguagePackLocale: string = '';
   @State appearancePref: 'system' | 'light' | 'dark' = 'system';
+  @State hostKind: 'desktop' | 'resident' = 'desktop';
+  @State residentSetupNeeded: boolean = false;
+  @State diagnostics: LinkDiagnosticsView = {
+    openUsableMs: -1,
+    disconnects24h: 0,
+    avgReconnectMs: -1,
+    lastDisconnectReason: '',
+    currentPath: 'offline',
+    rttMs: -1,
+  };
+  @State diagCopied: boolean = false;
   /** Unpairing is confirmed by the page-level dialog owned by Index. */
   onRequestUnpair?: () => void;
 
@@ -67,7 +83,27 @@ export struct DevicesTab {
     this.languagePacks = store.languagePacks.slice();
     this.activeLanguagePackLocale = store.activeLanguagePackLocale;
     this.appearancePref = store.appearancePref;
+    this.hostKind = store.hostKind;
+    this.residentSetupNeeded = store.residentHostInfo.setupNeeded;
+    this.diagnostics = store.diagnostics;
     this.uiLang = getLanguage();
+  }
+
+  private formatDiagMs(ms: number): string {
+    if (ms < 0) return this.uiLang === 'zh' ? '暂无数据' : 'No data';
+    if (ms < 1000) return `${ms} ms`;
+    return `${(ms / 1000).toFixed(1)} s`;
+  }
+
+  private copyDiagnostics(): void {
+    try {
+      const report = PiBotStore.get().buildDiagnosticsReport();
+      const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, report);
+      pasteboard.getSystemPasteboard().setDataSync(data);
+      this.diagCopied = true;
+    } catch {
+      this.diagCopied = false;
+    }
   }
 
   private colors(): PiBotColors {
@@ -518,6 +554,80 @@ export struct DevicesTab {
             }
             .width('100%')
             .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+          }
+          .width('100%')
+          .backgroundColor(this.colors().card)
+          .borderRadius(20)
+          .shadow({ radius: 10, color: '#10000000', offsetY: 1 })
+
+          // Section: 常驻主机 (shown when connected to a headless resident host)
+          if (this.hostKind === 'resident') {
+            Text(this.uiLang === 'zh' ? '常驻主机' : 'Resident Host')
+              .fontSize(13)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.colors().textSecondary)
+              .width('100%')
+
+            Column() {
+              SettingIconRowView({
+                iconName: 'laptop',
+                dotBg: '#9159FE',
+                title: this.uiLang === 'zh' ? '这台常驻主机' : 'This resident host',
+                hint: this.residentSetupNeeded
+                  ? (this.uiLang === 'zh' ? '待配置模型与外部 Agent' : 'Model & agent setup needed')
+                  : (this.uiLang === 'zh' ? '查看 Bot 浏览器与外部 Agent 状态' : 'View Bot browser & external agents'),
+                trailing: '',
+                onTap: () => {
+                  router.pushUrl({ url: 'pages/ResidentHostPage' });
+                },
+              })
+            }
+            .width('100%')
+            .backgroundColor(this.colors().card)
+            .borderRadius(20)
+            .shadow({ radius: 10, color: '#10000000', offsetY: 1 })
+          }
+
+          // Section: 24 小时链路诊断 (aligned with v0.2.2 DiagnosticsCard.tsx)
+          Text(this.uiLang === 'zh' ? '连接诊断（仅本地）' : 'Diagnostics (local only)')
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.colors().textSecondary)
+            .width('100%')
+
+          Column() {
+            SettingIconRowView({
+              iconName: 'clock',
+              dotBg: '#3B82F6',
+              title: this.uiLang === 'zh' ? '打开到可用耗时' : 'Open to usable',
+              hint: this.uiLang === 'zh'
+                ? `当前链路：${this.diagnostics.currentPath}${this.diagnostics.rttMs >= 0 ? ` · ${this.diagnostics.rttMs} ms` : ''}`
+                : `Path: ${this.diagnostics.currentPath}${this.diagnostics.rttMs >= 0 ? ` · ${this.diagnostics.rttMs} ms` : ''}`,
+              trailing: this.formatDiagMs(this.diagnostics.openUsableMs),
+            })
+            Divider().color(this.colors().border).margin({ left: 62, right: 16 })
+            SettingIconRowView({
+              iconName: 'link',
+              dotBg: '#F59E0B',
+              title: this.uiLang === 'zh' ? '24 小时断连次数' : 'Disconnects (24h)',
+              hint: this.uiLang === 'zh'
+                ? `平均恢复：${this.formatDiagMs(this.diagnostics.avgReconnectMs)}`
+                : `Avg recovery: ${this.formatDiagMs(this.diagnostics.avgReconnectMs)}`,
+              trailing: `${this.diagnostics.disconnects24h}`,
+            })
+            Divider().color(this.colors().border).margin({ left: 62, right: 16 })
+            SettingIconRowView({
+              iconName: 'share',
+              dotBg: '#666970',
+              title: this.uiLang === 'zh' ? '复制脱敏诊断报告' : 'Copy diagnostic report',
+              hint: this.diagCopied
+                ? (this.uiLang === 'zh' ? '已复制到剪贴板（不含密钥与聊天内容）' : 'Copied to clipboard (redacted)')
+                : (this.uiLang === 'zh' ? '导出本地连接统计用于排查断连问题' : 'Export local link stats for troubleshooting'),
+              trailing: this.diagCopied ? '✓' : '',
+              onTap: () => {
+                this.copyDiagnostics();
+              },
+            })
           }
           .width('100%')
           .backgroundColor(this.colors().card)

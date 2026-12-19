@@ -25,6 +25,7 @@ export struct ChatTab {
   @State approvals: Array<ApprovalView> = [];
   @State tasks: Array<TaskRunView> = [];
   @State searchQuery: string = '';
+  @State offlineFallbackReady: boolean = false;
   @State uiLang: 'zh' | 'en' = getLanguage();
 
   onOpenConvActions?: (conv: ConversationView) => void;
@@ -51,6 +52,9 @@ export struct ChatTab {
     this.conversations = store.conversations.slice();
     this.approvals = store.approvals.slice();
     this.tasks = store.tasks.slice();
+    this.offlineFallbackReady = Boolean(
+      store.offlineManifest && store.offlineManifest.models.length > 0,
+    );
     this.uiLang = getLanguage();
   }
 
@@ -198,6 +202,37 @@ export struct ChatTab {
       Refresh({ refreshing: $$this.isRefreshing }) {
         Scroll() {
           Column({ space: 14 }) {
+            if (!this.isOnline() && this.offlineFallbackReady && this.activeComputer()) {
+              Row({ space: 8 }) {
+                PiBotIcon({
+                  name: 'sparkles',
+                  iconColor: this.colors().accent,
+                  iconSize: 16,
+                  iconStrokeWidth: 1.8,
+                })
+                Text(
+                  this.uiLang === 'zh'
+                    ? `${this.activeComputer()!.name} 离线 · 手机模型正在协助对话与轻量任务`
+                    : `${this.activeComputer()!.name} offline · Phone is helping with chat & light tasks`,
+                )
+                  .fontSize(12.5)
+                  .fontColor(this.colors().textPrimary)
+                  .layoutWeight(1)
+                Text(this.uiLang === 'zh' ? '查看' : 'Open')
+                  .fontSize(12)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.colors().accent)
+              }
+              .width('100%')
+              .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+              .backgroundColor(this.colors().card)
+              .border({ width: 0.5, color: this.colors().border })
+              .borderRadius(14)
+              .onClick(() => {
+                router.pushUrl({ url: 'pages/OfflineSettingsPage' });
+              })
+            }
+
             Row({ space: 8 }) {
               Column({ space: 4 }) {
                 Text(this.tr('chat'))

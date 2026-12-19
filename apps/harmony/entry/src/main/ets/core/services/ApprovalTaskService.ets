@@ -3,9 +3,11 @@ import { getLanguage, t, t1 } from '../I18n';
 import {
   ApprovalResolveOptions,
   ApprovalView,
+  DreamSummaryView,
   GroupEvidenceItemView,
   HeldPlanView,
   LoginAccountOption,
+  NowItemView,
   PhoneDraftReviewView,
   RoutineProposalView,
   RunReceiptView,
@@ -446,5 +448,119 @@ export class ApprovalTaskService {
     this.ctx.approvals = this.ctx.approvals.filter((a) => a.id !== approval.id);
     this.ctx.notify();
     return true;
+  }
+
+  async refreshDreamSummary(): Promise<void> {
+    if (!this.ctx.session) return;
+    try {
+      const raw = await this.ctx.session.callJson(
+        'inbox.list',
+        JSON.stringify({ kind: 'memory_dream', limit: 1 }),
+      );
+      const list = JSON.parse(raw) as Array<Record<string, Object>>;
+      if (Array.isArray(list) && list.length > 0) {
+        const entry = list[0];
+        const summary = entry['summary'] as Record<string, Object> | undefined;
+        if (summary && typeof summary['id'] === 'string') {
+          const merged = Number(summary['mergedCount'] ?? summary['merged'] ?? 0) || 0;
+          const deleted = Number(summary['deletedCount'] ?? summary['deleted'] ?? 0) || 0;
+          const updated = Number(summary['updatedCount'] ?? summary['updated'] ?? 0) || 0;
+          const startedAt = (summary['startedAt'] as string | undefined) ?? '';
+          const parts: Array<string> = [];
+          if (merged > 0) parts.push(`合并 ${merged}`);
+          if (updated > 0) parts.push(`更新 ${updated}`);
+          if (deleted > 0) parts.push(`清理 ${deleted}`);
+          this.ctx.dreamSummary = {
+            id: summary['id'] as string,
+            startedAt,
+            mergedCount: merged,
+            deletedCount: deleted,
+            updatedCount: updated,
+            summaryLine: parts.length > 0 ? parts.join(' · ') : '已完成夜间记忆整理',
+          };
+          this.ctx.notify();
+          return;
+        }
+      }
+      this.ctx.dreamSummary = null;
+      this.ctx.notify();
+    } catch {
+      // Older desktops may not support memory_dream inbox kind.
+    }
+  }
+
+  async undoDreamSummary(id: string): Promise<boolean> {
+    if (!this.ctx.session || !id) return false;
+    try {
+      await this.ctx.session.callJson('memory.dream.undo', JSON.stringify({ id }));
+      this.ctx.dreamSummary = null;
+      this.ctx.notify();
+      return true;
+    } catch (err) {
+      hilog.warn(0x0000, 'PiBotLink', 'memory.dream.undo.failed %{public}s', String(err));
+      return false;
+    }
+  }
+
+  async dismissDreamSummary(id: string): Promise<boolean> {
+    if (!this.ctx.session || !id) return false;
+    try {
+      await this.ctx.session.callJson('inbox.dismissMemoryDream', JSON.stringify({ id }));
+      this.ctx.dreamSummary = null;
+      this.ctx.notify();
+      return true;
+    } catch (err) {
+      hilog.warn(0x0000, 'PiBotLink', 'inbox.dismissMemoryDream.failed %{public}s', String(err));
+      return false;
+    }
+  }
+
+  async refreshNowView(): Promise<void> {
+    if (!this.ctx.session) return;
+    try {
+      const raw = await this.ctx.session.callJson('inbox.now', JSON.stringify({}));
+      const parsed = JSON.parse(raw) as Record<string, Object>;
+      const items: Array<NowItemView> = [];
+      const running = parsed['running'] as Array<Record<string, Object>> | undefined;
+      if (Array.isArray(running)) {
+        for (const r of running) {
+          items.push({
+            id: String(r['id'] ?? r['runId'] ?? items.length),
+            title: String(r['title'] ?? r['name'] ?? r['botName'] ?? '正在运行'),
+            subtitle: String(r['summary'] ?? r['status'] ?? ''),
+            kind: 'running',
+            at: r['startedAt'] as string | undefined,
+          });
+        }
+      }
+      const waiting = parsed['waiting'] as Array<Record<string, Object>> | undefined;
+      if (Array.isArray(waiting)) {
+        for (const w of waiting) {
+          items.push({
+            id: String(w['id'] ?? items.length),
+            title: String(w['title'] ?? w['summary'] ?? '等待确认'),
+            subtitle: String(w['botName'] ?? w['reason'] ?? ''),
+            kind: 'waiting',
+            at: w['createdAt'] as string | undefined,
+          });
+        }
+      }
+      const recent = parsed['recent'] as Array<Record<string, Object>> | undefined;
+      if (Array.isArray(recent)) {
+        for (const rec of recent.slice(0, 5)) {
+          items.push({
+            id: String(rec['id'] ?? items.length),
+            title: String(rec['title'] ?? rec['name'] ?? '最近完成'),
+            subtitle: String(rec['summary'] ?? rec['outcome'] ?? ''),
+            kind: 'recent',
+            at: (rec['finishedAt'] ?? rec['at']) as string | undefined,
+          });
+        }
+      }
+      this.ctx.nowItems = items;
+      this.ctx.notify();
+    } catch {
+      // Older desktops may not implement inbox.now yet.
+    }
   }
 }

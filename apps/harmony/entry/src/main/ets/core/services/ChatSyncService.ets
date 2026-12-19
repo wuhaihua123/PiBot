@@ -34,6 +34,18 @@ import {
 } from './ChatMapperService';
 import { StoreContext } from './StoreContext';
 
+interface BotTopicPreviewEntry {
+  id?: string;
+  updatedAt?: string;
+  createdAt?: string;
+}
+
+interface BotTopicListParams {
+  botId: string;
+  withMessages: boolean;
+  limit: number;
+}
+
 export class ChatSyncService {
   private readonly ctx: StoreContext;
 
@@ -81,6 +93,45 @@ export class ChatSyncService {
               offlineReplyEnabled: conv.offlineReplyEnabled,
             };
             updated = true;
+          } else if (Array.isArray(rows) && rows.length === 0) {
+            // Aligned with v0.2.2 (1c507f22, 41c15999): an empty current topic shows no stale
+            // preview from an older topic, while keeping the Bot's list order from its newest
+            // topic that still has messages.
+            let latestTime = conv.updatedAt;
+            if (conv.kind === 'bot') {
+              try {
+                const topicParams: BotTopicListParams = {
+                  botId: conv.id,
+                  withMessages: true,
+                  limit: 1,
+                };
+                const topicsRaw = await session.callJson('topics.list', JSON.stringify(topicParams));
+                const topics = JSON.parse(topicsRaw) as Array<BotTopicPreviewEntry>;
+                if (Array.isArray(topics) && topics.length > 0) {
+                  latestTime = topics[0].updatedAt ?? topics[0].createdAt ?? latestTime;
+                }
+              } catch {
+                // Keep previously known updatedAt if topics.list is unavailable.
+              }
+            }
+            if (conv.lastMessagePreview !== '' || latestTime !== conv.updatedAt) {
+              this.ctx.conversations[idx] = {
+                id: conv.id,
+                kind: conv.kind,
+                name: conv.name,
+                topicId: conv.topicId,
+                looks: conv.looks,
+                memberCount: conv.memberCount,
+                isMain: conv.isMain,
+                pinned: conv.pinned,
+                pinOrder: conv.pinOrder,
+                lastMessagePreview: '',
+                updatedAt: latestTime,
+                unreadCount: conv.unreadCount,
+                offlineReplyEnabled: conv.offlineReplyEnabled,
+              };
+              updated = true;
+            }
           }
         } catch {
           // Preview is best-effort; keep existing preview.

@@ -83,7 +83,14 @@ export class RecordsSyncService {
           if (seen.has(id)) continue;
           seen.add(id);
           const kind = r.kind ?? r.event ?? 'audit';
-          const summary = r.summary ?? r.toolName ?? kind;
+          let summary = r.summary ?? r.toolName ?? kind;
+          // Aligned with v0.2.2 (c5f56e05): replace raw Bot UUIDs in Bot-to-Bot audit summaries
+          // with the contacted Bot's current display name when that Bot still exists.
+          for (const conv of this.ctx.conversations) {
+            if (conv.kind === 'bot' && conv.id.length >= 8 && summary.includes(conv.id)) {
+              summary = summary.split(conv.id).join(conv.name);
+            }
+          }
           const outcome = r.outcome ?? '';
           const bot = r.botId
             ? this.ctx.conversations.find((c) => c.id === r.botId)

@@ -42,6 +42,44 @@ export function sortConversations(list: Array<ConversationView>): Array<Conversa
   });
 }
 
+function extractExternalAgentUsageText(m: RawMessageEntry): string | undefined {
+  // Aligned with v0.2.2 (47a9ea00): render vendor-reported tokens and cost for external agents
+  // without substituting zeroes for missing fields.
+  const usageObj = m.usage as Record<string, Object> | undefined;
+  if (!usageObj) return undefined;
+  const agentTurn = (usageObj['agentTurn'] ?? usageObj['externalAgent']) as Record<string, Object> | undefined;
+  if (!agentTurn) return undefined;
+  const parts: Array<string> = [];
+  const tokens = agentTurn['tokens'] as Record<string, Object> | undefined;
+  if (tokens) {
+    const total = tokens['totalTokens'] as number | undefined;
+    if (typeof total === 'number' && Number.isFinite(total)) {
+      parts.push(`${total.toLocaleString()} tokens`);
+    } else {
+      const sub: Array<string> = [];
+      const inp = tokens['inputTokens'] as number | undefined;
+      const out = tokens['outputTokens'] as number | undefined;
+      const cached = tokens['cachedReadTokens'] as number | undefined;
+      if (typeof inp === 'number') sub.push(`in ${inp.toLocaleString()}`);
+      if (typeof out === 'number') sub.push(`out ${out.toLocaleString()}`);
+      if (typeof cached === 'number') sub.push(`cache ${cached.toLocaleString()}`);
+      if (sub.length > 0) parts.push(sub.join(' · '));
+    }
+  }
+  const cost = agentTurn['cost'] as Record<string, Object> | undefined;
+  if (cost && typeof cost['amount'] === 'number') {
+    const amount = cost['amount'] as number;
+    const currency = (cost['currency'] as string | undefined) ?? 'USD';
+    const scope = (cost['scope'] as string | undefined) === 'session' ? ' (session)' : '';
+    parts.push(
+      currency === 'USD'
+        ? `$${amount.toFixed(4)}${scope}`
+        : `${amount.toFixed(2)} ${currency}${scope}`,
+    );
+  }
+  return parts.length > 0 ? parts.join(' · ') : undefined;
+}
+
 export function mapRawMessages(
   rows: Array<RawMessageEntry>,
   conversationId: string,
@@ -108,6 +146,7 @@ export function mapRawMessages(
       tools: tools.length > 0 ? tools : undefined,
       attachments: attachments.length > 0 ? attachments : undefined,
       question,
+      agentUsageText: extractExternalAgentUsageText(m),
     };
   });
 }

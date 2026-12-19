@@ -65,6 +65,18 @@ export interface MessageQuestionView {
   options: Array<QuestionOptionView>;
 }
 
+export interface BotMessageCardView {
+  id: string;
+  toName: string;
+  title: string;
+  summary: string;
+  status: 'working' | 'done' | 'failed' | 'stopped';
+  costText?: string;
+  openTargetKind?: 'bot' | 'group';
+  openTargetId?: string;
+  openTargetName?: string;
+}
+
 export interface MessageView {
   id: string;
   conversationId: string;
@@ -77,6 +89,7 @@ export interface MessageView {
   tools?: Array<ToolStepView>;
   attachments?: Array<MessageAttachmentView>;
   question?: MessageQuestionView;
+  agentUsageText?: string;
 }
 
 export interface TopicItemView {
@@ -272,6 +285,21 @@ export interface TaskRunView {
   finishedAt?: string;
 }
 
+export interface RoutineCheckEntryView {
+  routineId: string;
+  botId: string;
+  botName: string;
+  name: string;
+  enabled: boolean;
+  totalChecks: number;
+  skippedChecks: number;
+  triggeredChecks: number;
+  lastErrorCode?: string;
+  lastErrorMessage?: string;
+  failureNoticeActive: boolean;
+  canAllowAccess: boolean;
+}
+
 export interface TodoView {
   id: string;
   title: string;
@@ -299,4 +327,52 @@ export interface OfflineLedgerEntry {
   modelId: string;
   messageCount: number;
   synced: boolean;
+}
+
+export interface DreamSummaryView {
+  id: string;
+  startedAt: string;
+  mergedCount: number;
+  deletedCount: number;
+  updatedCount: number;
+  summaryLine: string;
+}
+
+export interface NowItemView {
+  id: string;
+  title: string;
+  subtitle: string;
+  kind: 'running' | 'waiting' | 'recent';
+  at?: string;
+}
+
+export interface LinkDiagnosticsView {
+  openUsableMs: number;
+  disconnects24h: number;
+  avgReconnectMs: number;
+  lastDisconnectReason: string;
+  currentPath: string;
+  rttMs: number;
+}
+
+export interface ResidentAgentView {
+  id: string;
+  name: string;
+  status: string;
+  installed: boolean;
+}
+
+export interface HostProviderView {
+  id: string;
+  name: string;
+  configured: boolean;
+}
+
+export interface ResidentHostInfoView {
+  hostKind: 'desktop' | 'resident';
+  setupNeeded: boolean;
+  isolationAvailable: boolean;
+  browserState: string;
+  browserVersion: string;
+  browserReason: string;
 }

@@ -1,6 +1,7 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { router } from '@kit.ArkUI';
 import { ChatControlsView } from '../../core/model/ViewModels';
+import { PiBotStore } from '../../core/PiBotStore';
 import { PiBotColors, resolveColors } from '../../core/ThemeTokens';
 import { t, t1, t2 } from '../../core/I18n';
 import { PiBotIcon } from '../PiBotIcon';
@@ -134,7 +135,7 @@ export struct ChatControlStrip {
           if (this.onOpenSheet) this.onOpenSheet('changes');
         })
 
-        if (this.kind === 'bot' && this.controls.browserOpen) {
+        if (this.kind === 'bot' && this.controls.browserOpen && PiBotStore.get().hostKind !== 'resident') {
           Row({ space: 5 }) {
             PiBotIcon({
               name: 'globe',

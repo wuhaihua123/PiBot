@@ -1,12 +1,15 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
+import { router } from '@kit.ArkUI';
 import {
   AvatarLookView,
+  BotMessageCardView,
   MessageAttachmentView,
   MessageQuestionView,
   MessageView,
   QuestionOptionView,
   ToolStepView,
 } from '../../core/model/ViewModels';
+import { PiBotStore } from '../../core/PiBotStore';
 import { PiBotColors, resolveColors } from '../../core/ThemeTokens';
 import { formatClockTime, t, t1 } from '../../core/I18n';
 import { BotAvatarView } from '../PiBotAvatar';
@@ -32,6 +35,36 @@ export struct ChatMessageItem {
   @Prop isOnline: boolean = false;
   @Prop toolsExpanded: boolean = false;
   @Prop answeredLabel: string = '';
+  @State botMessages: Array<BotMessageCardView> = [];
+  @State expandedBotMsgIds: Array<string> = [];
+  private loadedBotMsgForId: string = '';
+
+  aboutToAppear(): void {
+    this.maybeLoadBotMessages();
+  }
+
+  private maybeLoadBotMessages(): void {
+    if (
+      this.msg.role !== 'assistant' ||
+      !this.msg.id ||
+      this.loadedBotMsgForId === this.msg.id ||
+      !this.msg.tools?.some((step) => step.tool === 'message_bot')
+    ) {
+      return;
+    }
+    this.loadedBotMsgForId = this.msg.id;
+    PiBotStore.get().loadBotMessages(this.msg.id).then((items) => {
+      this.botMessages = items;
+    }).catch(() => {});
+  }
+
+  private toggleBotMsgCard(id: string): void {
+    if (this.expandedBotMsgIds.includes(id)) {
+      this.expandedBotMsgIds = this.expandedBotMsgIds.filter((x) => x !== id);
+    } else {
+      this.expandedBotMsgIds = [...this.expandedBotMsgIds, id];
+    }
+  }
 
   onToggleTools?: (msgId: string) => void;
   onSelectMessage?: (msg: MessageView) => void;
@@ -349,6 +382,93 @@ export struct ChatMessageItem {
                 (att: MessageAttachmentView, i: number) => `${i}_${att.id ?? att.name}`,
               )
             }
+          }
+
+          if (this.botMessages.length > 0) {
+            Column({ space: 6 }) {
+              ForEach(
+                this.botMessages,
+                (bm: BotMessageCardView) => {
+                  Column({ space: 6 }) {
+                    Row({ space: 6 }) {
+                      PiBotIcon({
+                        name: bm.status === 'failed' ? 'warning' : bm.status === 'working' ? 'clock' : bm.status === 'stopped' ? 'close' : 'check',
+                        iconColor: bm.status === 'failed' ? this.colors().danger : bm.status === 'done' ? this.colors().ok : this.colors().textSecondary,
+                        iconSize: 14,
+                        iconStrokeWidth: 2,
+                      })
+                      Text(`已联系 ${bm.toName}`)
+                        .fontSize(13.5)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.colors().textPrimary)
+                        .layoutWeight(1)
+                      PiBotIcon({
+                        name: this.expandedBotMsgIds.includes(bm.id) ? 'chevron' : 'chevronRight',
+                        iconColor: this.colors().textSecondary,
+                        iconSize: 13,
+                        iconStrokeWidth: 1.8,
+                      })
+                    }
+                    .width('100%')
+                    .onClick(() => this.toggleBotMsgCard(bm.id))
+
+                    if (this.expandedBotMsgIds.includes(bm.id)) {
+                      if (bm.title.length > 0) {
+                        Text(`话题：${bm.title}`)
+                          .fontSize(12.5)
+                          .fontColor(this.colors().textSecondary)
+                          .width('100%')
+                      }
+                      if (bm.summary.length > 0) {
+                        Text(bm.summary)
+                          .fontSize(13)
+                          .lineHeight(19)
+                          .fontColor(this.colors().textPrimary)
+                          .width('100%')
+                      }
+                      if (bm.costText) {
+                        Text(`费用：${bm.costText}`)
+                          .fontSize(12)
+                          .fontColor(this.colors().textSecondary)
+                          .width('100%')
+                      }
+                      if (bm.openTargetId && bm.openTargetKind) {
+                        Button(`打开 ${bm.openTargetName || bm.toName}`)
+                          .height(28)
+                          .fontSize(12)
+                          .fontColor(this.colors().accent)
+                          .backgroundColor(this.colors().bubble)
+                          .borderRadius(14)
+                          .onClick(() => {
+                            router.pushUrl({
+                              url: 'pages/ConversationPage',
+                              params: {
+                                id: bm.openTargetId,
+                                kind: bm.openTargetKind,
+                                name: bm.openTargetName || bm.toName,
+                              },
+                            });
+                          })
+                      }
+                    }
+                  }
+                  .width('100%')
+                  .padding(10)
+                  .borderRadius(14)
+                  .backgroundColor(this.colors().card)
+                  .border({ width: 0.5, color: this.colors().border })
+                },
+                (bm: BotMessageCardView) => `${bm.id}_${bm.status}_${this.expandedBotMsgIds.includes(bm.id)}`,
+              )
+            }
+            .width('100%')
+          }
+
+          if (this.msg.agentUsageText) {
+            Text(this.msg.agentUsageText)
+              .fontSize(11.5)
+              .fontColor(this.colors().textSecondary)
+              .padding({ left: 2 })
           }
 
           if (this.msg.question) {

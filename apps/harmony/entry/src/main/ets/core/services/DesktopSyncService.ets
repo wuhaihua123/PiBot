@@ -48,6 +48,8 @@ export class DesktopSyncService {
     const approvalsPromise = this.ctx.refreshApprovals();
     this.ctx.refreshRoutineProposals();
     this.ctx.refreshHeldPlans();
+    if (this.ctx.refreshDreamSummary) this.ctx.refreshDreamSummary();
+    if (this.ctx.refreshNowView) this.ctx.refreshNowView();
 
     const results = await Promise.all([botsPromise, groupsPromise, sidebarPromise, approvalsPromise]);
     const botsRaw = results[0];

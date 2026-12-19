@@ -10,13 +10,18 @@ import {
   ApprovalView,
   ChatControlsView,
   ConversationView,
+  DreamSummaryView,
   HeldPlanView,
   LanguagePackEntryView,
+  LinkDiagnosticsView,
   MessageView,
+  NowItemView,
   OfflineLedgerEntry,
   PairedComputerView,
   RecordItemView,
+  ResidentHostInfoView,
   RoutineProposalView,
+  RoutineCheckEntryView,
   TaskRunView,
   TodoView,
 } from '../model/ViewModels';
@@ -50,6 +55,8 @@ export interface StoreContext {
   approvals: Array<ApprovalView>;
   routineProposals: Array<RoutineProposalView>;
   heldPlans: Array<HeldPlanView>;
+  dreamSummary: DreamSummaryView | null;
+  nowItems: Array<NowItemView>;
   desktopVersion: string;
   lastRttMs: number;
   supportsRoutineProposals: boolean;
@@ -57,6 +64,10 @@ export interface StoreContext {
   supportsRelayReason: boolean;
   supportsEndpointCapabilities: boolean;
   tasks: Array<TaskRunView>;
+  routineChecks: Array<RoutineCheckEntryView>;
+  hostKind: 'desktop' | 'resident';
+  residentHostInfo: ResidentHostInfoView;
+  diagnostics: LinkDiagnosticsView;
   routinesPausedUntil: string | null;
   nextRoutineName: string;
   nextRoutineAt: string;
@@ -85,6 +96,8 @@ export interface StoreContext {
   refreshApprovals(): Promise<void>;
   refreshHeldPlans(): Promise<void>;
   refreshRoutineProposals(): Promise<void>;
+  refreshDreamSummary(): Promise<void>;
+  refreshNowView(): Promise<void>;
   refreshTasks(): Promise<void>;
   refreshTodos(month?: string): Promise<void>;
   refreshOfflineManifest(): Promise<void>;

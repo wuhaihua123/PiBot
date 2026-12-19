@@ -3,7 +3,9 @@ import { router } from '@kit.ArkUI';
 import { PiBotStore } from '../core/PiBotStore';
 import {
   ApprovalView,
+  DreamSummaryView,
   HeldPlanView,
+  NowItemView,
   RoutineProposalView,
 } from '../core/model/ViewModels';
 import { PiBotColors, resolveColors } from '../core/ThemeTokens';
@@ -19,6 +21,8 @@ export struct ApprovalsTab {
   @State approvals: Array<ApprovalView> = [];
   @State routineProposals: Array<RoutineProposalView> = [];
   @State heldPlans: Array<HeldPlanView> = [];
+  @State dreamSummary: DreamSummaryView | null = null;
+  @State nowItems: Array<NowItemView> = [];
   @State uiLang: 'zh' | 'en' = getLanguage();
 
   private unsubscribe: (() => void) | null = null;
@@ -41,6 +45,8 @@ export struct ApprovalsTab {
     this.approvals = store.approvals.slice();
     this.routineProposals = store.routineProposals.slice();
     this.heldPlans = store.heldPlans.slice();
+    this.dreamSummary = store.dreamSummary;
+    this.nowItems = store.nowItems.slice();
     this.uiLang = getLanguage();
   }
 
@@ -111,6 +117,112 @@ export struct ApprovalsTab {
                 .padding({ left: 14, right: 14, top: 10, bottom: 10 })
                 .backgroundColor(this.colors().cardTranslucent)
                 .borderRadius(14)
+            }
+
+            if (this.dreamSummary) {
+              Column({ space: 8 }) {
+                Row() {
+                  Text(this.uiLang === 'zh' ? '夜间记忆整理' : 'Nightly memory tidy-up')
+                    .fontSize(13)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.colors().accent)
+                  Blank()
+                  if (this.dreamSummary.startedAt) {
+                    Text(formatListTime(this.dreamSummary.startedAt))
+                      .fontSize(12)
+                      .fontColor(this.colors().textSecondary)
+                  }
+                }
+                .width('100%')
+
+                Text(this.dreamSummary.summaryLine)
+                  .fontSize(14)
+                  .fontColor(this.colors().textPrimary)
+                  .width('100%')
+
+                Row({ space: 8 }) {
+                  Button(this.uiLang === 'zh' ? '撤销整理' : 'Undo')
+                    .height(30)
+                    .fontSize(12.5)
+                    .fontColor(this.colors().textPrimary)
+                    .backgroundColor(this.colors().bubble)
+                    .borderRadius(15)
+                    .onClick(() => {
+                      if (this.dreamSummary) {
+                        PiBotStore.get().undoDreamSummary(this.dreamSummary.id);
+                      }
+                    })
+                  Button(this.uiLang === 'zh' ? '知道了' : 'Dismiss')
+                    .height(30)
+                    .fontSize(12.5)
+                    .fontColor(this.colors().textSecondary)
+                    .backgroundColor(this.colors().bubble)
+                    .borderRadius(15)
+                    .onClick(() => {
+                      if (this.dreamSummary) {
+                        PiBotStore.get().dismissDreamSummary(this.dreamSummary.id);
+                      }
+                    })
+                }
+                .width('100%')
+              }
+              .width('100%')
+              .padding(14)
+              .backgroundColor(this.colors().card)
+              .borderRadius(18)
+              .shadow({ radius: 10, color: this.colors().shadowColor, offsetY: 1 })
+            }
+
+            if (this.nowItems.length > 0) {
+              Column({ space: 8 }) {
+                Text(this.uiLang === 'zh' ? '此刻动态 · Now' : 'Now')
+                  .fontSize(13.5)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.colors().textSecondary)
+                  .width('100%')
+
+                ForEach(
+                  this.nowItems,
+                  (item: NowItemView) => {
+                    Row({ space: 10 }) {
+                      Column({ space: 3 }) {
+                        Text(item.title)
+                          .fontSize(14.5)
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor(this.colors().textPrimary)
+                        if (item.subtitle) {
+                          Text(item.subtitle)
+                            .fontSize(12.5)
+                            .fontColor(this.colors().textSecondary)
+                            .maxLines(2)
+                        }
+                      }
+                      .layoutWeight(1)
+                      .alignItems(HorizontalAlign.Start)
+
+                      Text(
+                        item.kind === 'running'
+                          ? (this.uiLang === 'zh' ? '进行中' : 'Running')
+                          : item.kind === 'waiting'
+                            ? (this.uiLang === 'zh' ? '等待中' : 'Waiting')
+                            : (this.uiLang === 'zh' ? '已完成' : 'Recent'),
+                      )
+                        .fontSize(11.5)
+                        .fontColor(this.colors().approvalsTint.ink)
+                        .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                        .backgroundColor(this.colors().approvalsTint.washTop)
+                        .borderRadius(10)
+                    }
+                    .width('100%')
+                    .padding(12)
+                    .backgroundColor(this.colors().card)
+                    .borderRadius(16)
+                    .shadow({ radius: 8, color: this.colors().shadowColor, offsetY: 1 })
+                  },
+                  (item: NowItemView) => `${item.kind}_${item.id}`,
+                )
+              }
+              .width('100%')
             }
 
             if (this.heldPlans.length > 0) {

@@ -14,6 +14,7 @@
     "pages/TaskDetailPage",
     "pages/BrowserPage",
     "pages/GroupEvidencePage",
-    "pages/RecordsPage"
+    "pages/RecordsPage",
+    "pages/ResidentHostPage"
   ]
 }

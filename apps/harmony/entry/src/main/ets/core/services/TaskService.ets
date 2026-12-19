@@ -1,5 +1,6 @@
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { TaskRunView } from '../model/ViewModels';
+import { RoutineCheckEntryView, TaskRunView } from '../model/ViewModels';
+import { t } from '../I18n';
 import {
   RawRoutineRun,
   RawRoutineSummary,
@@ -8,6 +9,46 @@ import {
   RoutinesPauseAllParams,
 } from '../model/RpcTypes';
 import { StoreContext } from './StoreContext';
+
+interface RawRoutineListItem {
+  id?: string;
+  botId?: string;
+  name?: string;
+  enabled?: boolean;
+  check?: Object;
+}
+
+interface RawRoutineCheckSummary {
+  totalChecks?: number;
+  skippedChecks?: number;
+  triggeredChecks?: number;
+  lastErrorCode?: string;
+  lastErrorMessage?: string;
+  failureNoticeActive?: boolean;
+}
+
+interface RawRoutineCheckAccessResult {
+  status?: string;
+}
+
+interface RoutineCheckSummaryParams {
+  id: string;
+}
+
+interface RoutineCheckAccessParams {
+  botId: string;
+  routineId: string;
+}
+
+interface RoutineCheckNowParams {
+  id: string;
+  wakeOnChange: boolean;
+}
+
+interface RoutineSetEnabledParams {
+  id: string;
+  enabled: boolean;
+}
 
 export class TaskService {
   private readonly ctx: StoreContext;
@@ -66,14 +107,110 @@ export class TaskService {
       hilog.warn(0x0000, 'PiBotLink', 'routines.summary.failed %{public}s', String(err));
     }
 
+    // Aligned with v0.2.2 (1bb87d38, 2e0c46da, 2e653998): load check-first routine stats
+    // and check whether any failing check can be fixed with one-tap access grant.
+    await this.refreshRoutineChecks();
+
     hilog.info(
       0x0000,
       'PiBotLink',
-      'tasks.refreshed runs=%{public}d paused=%{public}s',
+      'tasks.refreshed runs=%{public}d checks=%{public}d paused=%{public}s',
       this.ctx.tasks.length,
+      this.ctx.routineChecks.length,
       this.ctx.routinesPausedUntil ? 'yes' : 'no',
     );
     this.ctx.notify();
+  }
+
+  private async refreshRoutineChecks(): Promise<void> {
+    const session = this.ctx.session;
+    if (!session) return;
+    try {
+      const listRaw = await session.callJson('routines.list', JSON.stringify({}));
+      const routines = JSON.parse(listRaw) as Array<RawRoutineListItem>;
+      if (!Array.isArray(routines)) return;
+      const entries: Array<RoutineCheckEntryView> = [];
+      for (const r of routines) {
+        if (!r.id || !r.check) continue;
+        try {
+          const sumParams: RoutineCheckSummaryParams = { id: r.id };
+          const sumRaw = await session.callJson('routines.checkSummary', JSON.stringify(sumParams));
+          const sum = JSON.parse(sumRaw) as RawRoutineCheckSummary;
+          let canAllowAccess = false;
+          if (sum.failureNoticeActive && r.botId) {
+            try {
+              const accParams: RoutineCheckAccessParams = { botId: r.botId, routineId: r.id };
+              const accRaw = await session.callJson('routines.checkAccess', JSON.stringify(accParams));
+              const acc = JSON.parse(accRaw) as RawRoutineCheckAccessResult;
+              canAllowAccess = acc.status === 'confirm';
+            } catch {
+              // Older desktops without routines.checkAccess simply offer no allow button.
+            }
+          }
+          const matchedBot = r.botId
+            ? this.ctx.conversations.find((c) => c.kind === 'bot' && c.id === r.botId)
+            : undefined;
+          entries.push({
+            routineId: r.id,
+            botId: r.botId ?? '',
+            botName: matchedBot?.name ?? 'Pi',
+            name: r.name ?? '',
+            enabled: r.enabled !== false,
+            totalChecks: sum.totalChecks ?? 0,
+            skippedChecks: sum.skippedChecks ?? 0,
+            triggeredChecks: sum.triggeredChecks ?? 0,
+            lastErrorCode: sum.lastErrorCode,
+            lastErrorMessage: sum.lastErrorMessage,
+            failureNoticeActive: sum.failureNoticeActive === true,
+            canAllowAccess,
+          });
+        } catch {
+          // Ignore routines without check summary support.
+        }
+      }
+      this.ctx.routineChecks = entries;
+    } catch {
+      // Older desktops may not expose routines.list / checkSummary.
+    }
+  }
+
+  async retryRoutineCheck(routineId: string): Promise<void> {
+    if (!this.ctx.session || !routineId) return;
+    const params: RoutineCheckNowParams = { id: routineId, wakeOnChange: true };
+    try {
+      await this.ctx.session.callJson('routines.checkNow', JSON.stringify(params));
+      await this.refreshTasks();
+    } catch (err) {
+      hilog.warn(0x0000, 'PiBotLink', 'routines.checkNow.failed %{public}s', String(err));
+    }
+  }
+
+  async allowRoutineCheckAccess(routineId: string): Promise<boolean> {
+    if (!this.ctx.session || !routineId) return false;
+    const auth = await this.ctx.userAuth.authenticate(t('unlockCheckAccess'));
+    if (!auth.verified) return false;
+    try {
+      const grantParams: RoutineCheckSummaryParams = { id: routineId };
+      await this.ctx.session.callJson('routines.checkAccess.grant', JSON.stringify(grantParams));
+      const checkParams: RoutineCheckNowParams = { id: routineId, wakeOnChange: true };
+      await this.ctx.session.callJson('routines.checkNow', JSON.stringify(checkParams));
+      await this.refreshTasks();
+      return true;
+    } catch (err) {
+      hilog.warn(0x0000, 'PiBotLink', 'routines.checkAccess.grant.failed %{public}s', String(err));
+      return false;
+    }
+  }
+
+  async pauseRoutine(routineId: string): Promise<void> {
+    if (!this.ctx.session || !routineId) return;
+    const params: RoutineSetEnabledParams = { id: routineId, enabled: false };
+    try {
+      await this.ctx.session.callJson('routines.setEnabled', JSON.stringify(params));
+      await this.refreshTasks();
+    } catch (err) {
+      hilog.warn(0x0000, 'PiBotLink', 'routines.setEnabled.failed %{public}s', String(err));
+    }
   }
 
   async runRoutineNow(routineId: string): Promise<void> {

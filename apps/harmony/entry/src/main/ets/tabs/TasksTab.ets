@@ -1,7 +1,7 @@
 import { ConfigurationConstant } from '@kit.AbilityKit';
 import { router } from '@kit.ArkUI';
 import { PiBotStore } from '../core/PiBotStore';
-import { ApprovalView, TaskRunView } from '../core/model/ViewModels';
+import { ApprovalView, RoutineCheckEntryView, TaskRunView } from '../core/model/ViewModels';
 import { PiBotColors, resolveColors } from '../core/ThemeTokens';
 import { PiBotIcon } from '../components/PiBotIcon';
 import { StatCardView } from '../components/StatCardView';
@@ -15,6 +15,9 @@ export struct TasksTab {
   @State connectionPath: string = 'offline';
   @State approvals: Array<ApprovalView> = [];
   @State tasks: Array<TaskRunView> = [];
+  @State routineChecks: Array<RoutineCheckEntryView> = [];
+  @State offlineFallbackReady: boolean = false;
+  @State offlineBotCount: number = 0;
   @State routinesPausedUntil: string | null = null;
   @State nextRoutineName: string = '';
   @State nextRoutineAt: string = '';
@@ -40,6 +43,11 @@ export struct TasksTab {
     this.connectionPath = store.connectionPath;
     this.approvals = store.approvals.slice();
     this.tasks = store.tasks.slice();
+    this.routineChecks = store.routineChecks.slice();
+    this.offlineFallbackReady = Boolean(
+      store.offlineManifest && store.offlineManifest.models.length > 0,
+    );
+    this.offlineBotCount = store.offlineManifest ? store.offlineManifest.bots.length : 0;
     this.routinesPausedUntil = store.routinesPausedUntil;
     this.nextRoutineName = store.nextRoutineName;
     this.nextRoutineAt = store.nextRoutineAt;
@@ -201,14 +209,48 @@ export struct TasksTab {
             .width('100%')
 
             if (!this.isOnline()) {
-              Text(this.tr('tasksOffline'))
-                .fontSize(12.5)
-                .lineHeight(18)
-                .fontColor(this.colors().textSecondary)
+              if (this.offlineFallbackReady) {
+                Row({ space: 10 }) {
+                  Column({ space: 3 }) {
+                    Text(this.uiLang === 'zh' ? '手机离线接管已就绪' : 'Phone fallback ready')
+                      .fontSize(14)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(this.colors().textPrimary)
+                    Text(
+                      this.uiLang === 'zh'
+                        ? `主机离线期间可用 ${this.offlineBotCount} 个离线 Bot 处理轻量任务，待办将在重连后自动同步`
+                        : `${this.offlineBotCount} offline Bot(s) ready for light tasks while hosts are offline`,
+                    )
+                      .fontSize(12)
+                      .lineHeight(17)
+                      .fontColor(this.colors().textSecondary)
+                  }
+                  .layoutWeight(1)
+                  .alignItems(HorizontalAlign.Start)
+
+                  Text(this.uiLang === 'zh' ? '管理' : 'Manage')
+                    .fontSize(12.5)
+                    .fontWeight(FontWeight.Medium)
+                    .fontColor(this.colors().accent)
+                }
                 .width('100%')
-                .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-                .backgroundColor(this.colors().cardTranslucent)
-                .borderRadius(14)
+                .padding(14)
+                .backgroundColor(this.colors().card)
+                .border({ width: 0.5, color: this.colors().border })
+                .borderRadius(16)
+                .onClick(() => {
+                  router.pushUrl({ url: 'pages/OfflineSettingsPage' });
+                })
+              } else {
+                Text(this.tr('tasksOffline'))
+                  .fontSize(12.5)
+                  .lineHeight(18)
+                  .fontColor(this.colors().textSecondary)
+                  .width('100%')
+                  .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+                  .backgroundColor(this.colors().cardTranslucent)
+                  .borderRadius(14)
+              }
             }
 
             Column({ space: 8 }) {
@@ -286,6 +328,82 @@ export struct TasksTab {
                 })
               }
               .width('100%')
+
+              if (this.routineChecks.length > 0) {
+                ForEach(this.routineChecks, (entry: RoutineCheckEntryView) => {
+                  Column({ space: 6 }) {
+                    Row() {
+                      Text(entry.name || this.tr('sectionRoutines'))
+                        .fontSize(15)
+                        .fontWeight(FontWeight.Medium)
+                        .fontColor(this.colors().textPrimary)
+                        .layoutWeight(1)
+                      Text(entry.botName)
+                        .fontSize(12)
+                        .fontColor(this.colors().textSecondary)
+                    }
+                    .width('100%')
+
+                    Text(
+                      this.uiLang === 'zh'
+                        ? `检查 ${entry.totalChecks} 次 · 跳过 ${entry.skippedChecks} · 触发 ${entry.triggeredChecks}`
+                        : `Checks ${entry.totalChecks} · Skipped ${entry.skippedChecks} · Triggered ${entry.triggeredChecks}`,
+                    )
+                      .fontSize(12.5)
+                      .fontColor(this.colors().textSecondary)
+                      .width('100%')
+
+                    if (entry.failureNoticeActive && entry.lastErrorMessage) {
+                      Text(entry.lastErrorMessage)
+                        .fontSize(12.5)
+                        .fontColor(this.colors().danger)
+                        .width('100%')
+                    }
+
+                    Row({ space: 8 }) {
+                      Button(this.uiLang === 'zh' ? '重试检查' : 'Retry check')
+                        .height(30)
+                        .fontSize(12)
+                        .fontColor(this.colors().textPrimary)
+                        .backgroundColor(this.colors().bubble)
+                        .borderRadius(15)
+                        .onClick(() => {
+                          PiBotStore.get().retryRoutineCheck(entry.routineId);
+                        })
+
+                      if (entry.canAllowAccess) {
+                        Button(this.uiLang === 'zh' ? '允许读取' : 'Allow reading')
+                          .height(30)
+                          .fontSize(12)
+                          .fontColor('#FFFFFF')
+                          .backgroundColor(this.colors().accent)
+                          .borderRadius(15)
+                          .onClick(() => {
+                            PiBotStore.get().allowRoutineCheckAccess(entry.routineId);
+                          })
+                      }
+
+                      if (entry.enabled) {
+                        Button(this.uiLang === 'zh' ? '暂停' : 'Pause')
+                          .height(30)
+                          .fontSize(12)
+                          .fontColor(this.colors().textSecondary)
+                          .backgroundColor(this.colors().bubble)
+                          .borderRadius(15)
+                          .onClick(() => {
+                            PiBotStore.get().pauseRoutine(entry.routineId);
+                          })
+                      }
+                    }
+                    .width('100%')
+                  }
+                  .width('100%')
+                  .padding(14)
+                  .backgroundColor(this.colors().card)
+                  .borderRadius(18)
+                  .shadow({ radius: 10, color: this.colors().shadowColor, offsetY: 1 })
+                }, (entry: RoutineCheckEntryView) => `${entry.routineId}_${entry.totalChecks}_${entry.failureNoticeActive}_${entry.canAllowAccess}`)
+              }
 
               if (this.showPausePicker && !this.isRoutinesPaused()) {
                 Column({ space: 8 }) {

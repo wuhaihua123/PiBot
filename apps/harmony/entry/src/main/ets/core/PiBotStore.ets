@@ -34,8 +34,16 @@ import {
   AuditEntryView,
   ApprovalView,
   ApprovalResolveOptions,
+  BotMessageCardView,
+  DreamSummaryView,
+  HostProviderView,
+  LinkDiagnosticsView,
+  NowItemView,
   RecordItemView,
+  ResidentAgentView,
+  ResidentHostInfoView,
   RoutineProposalView,
+  RoutineCheckEntryView,
   GroupEvidenceItemView,
   CheckpointView,
   TaskRunView,
@@ -125,6 +133,8 @@ export class PiBotStore implements StoreContext {
   approvals: Array<ApprovalView> = [];
   routineProposals: Array<RoutineProposalView> = [];
   heldPlans: Array<HeldPlanView> = [];
+  dreamSummary: DreamSummaryView | null = null;
+  nowItems: Array<NowItemView> = [];
   desktopVersion: string = '';
   lastRttMs: number = -1;
   supportsRoutineProposals: boolean = false;
@@ -134,6 +144,28 @@ export class PiBotStore implements StoreContext {
   private lastEventStreamId: string = '';
   lastEventSeq: number = 0;
   tasks: Array<TaskRunView> = [];
+  routineChecks: Array<RoutineCheckEntryView> = [];
+  hostKind: 'desktop' | 'resident' = 'desktop';
+  residentHostInfo: ResidentHostInfoView = {
+    hostKind: 'desktop',
+    setupNeeded: false,
+    isolationAvailable: false,
+    browserState: 'unknown',
+    browserVersion: '',
+    browserReason: '',
+  };
+  diagnostics: LinkDiagnosticsView = {
+    openUsableMs: -1,
+    disconnects24h: 0,
+    avgReconnectMs: -1,
+    lastDisconnectReason: '',
+    currentPath: 'offline',
+    rttMs: -1,
+  };
+  private readonly appStartMs: number = Date.now();
+  private readonly disconnectTimestamps: Array<number> = [];
+  private readonly reconnectDurationsMs: Array<number> = [];
+  private lastDisconnectAtMs: number = 0;
   routinesPausedUntil: string | null = null;
   nextRoutineName: string = '';
   nextRoutineAt: string = '';
@@ -401,7 +433,10 @@ export class PiBotStore implements StoreContext {
       }
       this.notify();
       // Register push in background so it never delays conversation list loading.
+      this.recordLinkConnected();
       this.registerHarmonyPush();
+      this.probeHostKind(handle);
+      this.resumeActiveStreams();
       this.refreshOfflineManifest();
       await this.uploadPendingOfflineChats();
       await this.drainQueuedTodos();
@@ -414,6 +449,7 @@ export class PiBotStore implements StoreContext {
       this.session = null;
       this.connectionPath = 'offline';
       this.lastError = err instanceof Error ? err.message : String(err);
+      this.recordLinkDisconnected(this.lastError || 'connect_failed');
       hilog.error(0x0000, 'PiBotLink', 'session.connect.failed %{public}s', this.lastError);
       this.notify();
       this.scheduleReconnect('connect_failed');
@@ -628,8 +664,15 @@ export class PiBotStore implements StoreContext {
   async readGroupEvidenceThumbnail(groupId: string, workflowRunId: string, stepId: string, id: string): Promise<string | null> { return this.approvalTaskSvc.readGroupEvidenceThumbnail(groupId, workflowRunId, stepId, id); }
   async resolveGroupWorkflow(groupId: string, workflowRunId: string, stepId: string, action: 'retry' | 'skip' | 'accept'): Promise<boolean> { return this.approvalTaskSvc.resolveGroupWorkflow(groupId, workflowRunId, stepId, action); }
   async decideApproval(approval: ApprovalView, decision: 'allow' | 'deny' | 'allow_remember', options?: ApprovalResolveOptions): Promise<boolean> { return this.approvalTaskSvc.decideApproval(approval, decision, options); }
+  async refreshDreamSummary(): Promise<void> { return this.approvalTaskSvc.refreshDreamSummary(); }
+  async undoDreamSummary(id: string): Promise<boolean> { return this.approvalTaskSvc.undoDreamSummary(id); }
+  async dismissDreamSummary(id: string): Promise<boolean> { return this.approvalTaskSvc.dismissDreamSummary(id); }
+  async refreshNowView(): Promise<void> { return this.approvalTaskSvc.refreshNowView(); }
   async refreshTasks(): Promise<void> { return this.taskSvc.refreshTasks(); }
   async runRoutineNow(routineId: string): Promise<void> { return this.taskSvc.runRoutineNow(routineId); }
+  async retryRoutineCheck(routineId: string): Promise<void> { return this.taskSvc.retryRoutineCheck(routineId); }
+  async allowRoutineCheckAccess(routineId: string): Promise<boolean> { return this.taskSvc.allowRoutineCheckAccess(routineId); }
+  async pauseRoutine(routineId: string): Promise<void> { return this.taskSvc.pauseRoutine(routineId); }
   async pauseAllRoutines(hours: number): Promise<void> { return this.taskSvc.pauseAllRoutines(hours); }
   async resumeAllRoutines(): Promise<void> { return this.taskSvc.resumeAllRoutines(); }
   async loadCachedRecords(): Promise<void> { return this.recordsSyncSvc.loadCachedRecords(); }
@@ -745,6 +788,242 @@ export class PiBotStore implements StoreContext {
     return tab;
   }
 
+  private recordLinkConnected(): void {
+    const now = Date.now();
+    if (this.diagnostics.openUsableMs < 0) {
+      this.diagnostics.openUsableMs = Math.max(0, now - this.appStartMs);
+    }
+    if (this.lastDisconnectAtMs > 0) {
+      this.reconnectDurationsMs.push(Math.max(0, now - this.lastDisconnectAtMs));
+      if (this.reconnectDurationsMs.length > 50) {
+        this.reconnectDurationsMs.shift();
+      }
+      this.lastDisconnectAtMs = 0;
+    }
+    this.syncDiagnosticsSnapshot();
+  }
+
+  private recordLinkDisconnected(reason: string): void {
+    const now = Date.now();
+    this.lastDisconnectAtMs = now;
+    this.disconnectTimestamps.push(now);
+    this.diagnostics.lastDisconnectReason = reason;
+    this.syncDiagnosticsSnapshot();
+  }
+
+  private syncDiagnosticsSnapshot(): void {
+    const cutoff = Date.now() - 24 * 3600 * 1000;
+    while (this.disconnectTimestamps.length > 0 && this.disconnectTimestamps[0] < cutoff) {
+      this.disconnectTimestamps.shift();
+    }
+    let avg = -1;
+    if (this.reconnectDurationsMs.length > 0) {
+      let sum = 0;
+      for (const d of this.reconnectDurationsMs) sum += d;
+      avg = Math.round(sum / this.reconnectDurationsMs.length);
+    }
+    this.diagnostics = {
+      openUsableMs: this.diagnostics.openUsableMs,
+      disconnects24h: this.disconnectTimestamps.length,
+      avgReconnectMs: avg,
+      lastDisconnectReason: this.diagnostics.lastDisconnectReason,
+      currentPath: this.connectionPath,
+      rttMs: this.lastRttMs,
+    };
+  }
+
+  buildDiagnosticsReport(): string {
+    this.syncDiagnosticsSnapshot();
+    const lines: Array<string> = [
+      'Pi Bot HarmonyOS Diagnostics (redacted, local-only)',
+      `time: ${new Date().toISOString()}`,
+      `hostKind: ${this.hostKind}`,
+      `connectionPath: ${this.connectionPath}`,
+      `desktopVersion: ${this.desktopVersion || 'unknown'}`,
+      `openUsableMs: ${this.diagnostics.openUsableMs}`,
+      `disconnects24h: ${this.diagnostics.disconnects24h}`,
+      `avgReconnectMs: ${this.diagnostics.avgReconnectMs}`,
+      `lastDisconnectReason: ${this.diagnostics.lastDisconnectReason || 'none'}`,
+      `lastRttMs: ${this.lastRttMs}`,
+      `pushAvailability: ${this.pushAvailability}`,
+      `pushRegistered: ${this.pushRegistered}`,
+    ];
+    return lines.join('\n');
+  }
+
+  async loadBotMessages(messageId: string): Promise<Array<BotMessageCardView>> {
+    if (!this.session || !messageId) return [];
+    try {
+      const raw = await this.session.callJson('teams.botMessages', JSON.stringify({ messageId }));
+      const list = JSON.parse(raw) as Array<Record<string, Object>>;
+      if (!Array.isArray(list)) return [];
+      const out: Array<BotMessageCardView> = [];
+      for (const item of list) {
+        const stRaw = String(item['status'] ?? 'done');
+        const st: 'working' | 'done' | 'failed' | 'stopped' =
+          stRaw === 'working' || stRaw === 'failed' || stRaw === 'stopped' ? stRaw : 'done';
+        const costUsd = item['costUsd'] as number | null | undefined;
+        const unknownCost = Number(item['unknownCostRequests'] ?? 0) || 0;
+        const costText =
+          typeof costUsd === 'number'
+            ? `$${costUsd.toFixed(4)}`
+            : unknownCost > 0
+              ? '费用未知'
+              : undefined;
+        const openTopic = item['open_topic'] as Record<string, Object> | undefined;
+        out.push({
+          id: String(item['id'] ?? out.length),
+          toName: String(item['toName'] ?? 'Bot'),
+          title: String(item['title'] ?? ''),
+          summary: String(item['summary'] ?? ''),
+          status: st,
+          costText,
+          openTargetKind: openTopic?.['kind'] === 'group' ? 'group' : openTopic ? 'bot' : undefined,
+          openTargetId: openTopic ? String(openTopic['id'] ?? '') : undefined,
+          openTargetName: openTopic ? String(openTopic['name'] ?? '') : undefined,
+        });
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  async loadHostProviders(): Promise<Array<HostProviderView>> {
+    if (!this.session) return [];
+    try {
+      const raw = await this.session.callJson('providers.list', JSON.stringify({}));
+      const list = JSON.parse(raw) as Array<Record<string, Object>>;
+      if (!Array.isArray(list)) return [];
+      const out: Array<HostProviderView> = [];
+      for (const p of list) {
+        const id = String(p['id'] ?? '');
+        if (!id) continue;
+        out.push({
+          id,
+          name: String(p['name'] ?? id),
+          configured: p['configured'] === true || p['hasKey'] === true || p['available'] === true,
+        });
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  async saveHostProviderApiKey(providerId: string, apiKey: string): Promise<boolean> {
+    if (!this.session || !providerId || !apiKey.trim()) return false;
+    try {
+      await this.session.callJson(
+        'providers.setApiKey',
+        JSON.stringify({ providerId, apiKey: apiKey.trim() }),
+      );
+      await this.session.callJson('models.refresh', JSON.stringify({})).catch(() => '');
+      if (this.session) {
+        await this.probeHostKind(this.session);
+      }
+      return true;
+    } catch (err) {
+      hilog.warn(0x0000, 'PiBotLink', 'providers.setApiKey.failed %{public}s', String(err));
+      return false;
+    }
+  }
+
+  async testHostProvider(providerId: string): Promise<boolean> {
+    if (!this.session || !providerId) return false;
+    try {
+      const raw = await this.session.callJson('providers.test', JSON.stringify({ providerId }));
+      const parsed = JSON.parse(raw) as Record<string, Object>;
+      return parsed['ok'] === true;
+    } catch {
+      return false;
+    }
+  }
+
+  private async resumeActiveStreams(): Promise<void> {
+    // Aligned with v0.2.2 (34af7f7f): continue streaming replies from character offset on
+    // reconnect or foreground return, falling back to loadHistory on older desktops.
+    const session = this.session;
+    if (!session) return;
+    const convIds = Array.from(this.messagesByConv.keys());
+    for (const convId of convIds) {
+      const msgs = this.messagesByConv.get(convId);
+      if (!msgs || msgs.length === 0) continue;
+      const streaming = msgs.find((m) => m.status === 'streaming' && Boolean(m.runId));
+      if (!streaming || !streaming.runId) continue;
+      try {
+        const raw = await session.callJson(
+          'chat.stream.resume',
+          JSON.stringify({ runId: streaming.runId, offset: streaming.text.length }),
+        );
+        const parsed = JSON.parse(raw) as Record<string, Object>;
+        const delta = parsed['delta'] as string | undefined;
+        const done = parsed['done'] === true;
+        if (delta && delta.length > 0) {
+          streaming.text = `${streaming.text}${delta}`;
+        }
+        if (done) {
+          streaming.status = 'sent';
+        }
+        this.notify();
+        if (done) {
+          await this.loadHistory(convId);
+        }
+      } catch {
+        // Older desktops without chat.stream.resume fall back to full history sync.
+        await this.loadHistory(convId);
+      }
+    }
+  }
+
+  async loadResidentAgents(): Promise<Array<ResidentAgentView>> {
+    if (!this.session) return [];
+    try {
+      const raw = await this.session.callJson('externalAgents.list', JSON.stringify({}));
+      const list = JSON.parse(raw) as Array<Record<string, Object>>;
+      if (!Array.isArray(list)) return [];
+      const out: Array<ResidentAgentView> = [];
+      for (const item of list) {
+        out.push({
+          id: String(item['id'] ?? ''),
+          name: String(item['name'] ?? item['id'] ?? 'Agent'),
+          status: String(item['status'] ?? (item['installed'] ? 'ready' : 'not_installed')),
+          installed: item['installed'] === true || item['available'] === true,
+        });
+      }
+      return out;
+    } catch {
+      return [];
+    }
+  }
+
+  private async probeHostKind(session: EncryptedSessionHandle): Promise<void> {
+    // Aligned with v0.2.2 (ee92d9f6, 10f1545c): negotiate residentHost & residentBrowser
+    // metadata via devices.self, falling back cleanly on older desktops.
+    try {
+      const raw = await session.callJson(
+        'devices.self',
+        JSON.stringify({ residentHost: 1, residentBrowser: 1 }),
+      );
+      const parsed = JSON.parse(raw) as Record<string, Object>;
+      const kind = parsed['hostKind'] as string | undefined;
+      const browserObj = parsed['browser'] as Record<string, Object> | undefined;
+      const resolvedKind: 'desktop' | 'resident' = kind === 'resident' ? 'resident' : 'desktop';
+      this.hostKind = resolvedKind;
+      this.residentHostInfo = {
+        hostKind: resolvedKind,
+        setupNeeded: parsed['setupNeeded'] === true,
+        isolationAvailable: parsed['isolationAvailable'] === true,
+        browserState: browserObj ? String(browserObj['state'] ?? 'unknown') : 'unknown',
+        browserVersion: browserObj && browserObj['version'] ? String(browserObj['version']) : '',
+        browserReason: browserObj && browserObj['reason'] ? String(browserObj['reason']) : '',
+      };
+      this.notify();
+    } catch {
+      this.hostKind = 'desktop';
+    }
+  }
+
   onForeground(): void {
     this.isForeground = true;
     this.reconnectAttempt = 0;
@@ -764,8 +1043,15 @@ export class PiBotStore implements StoreContext {
     if (this.activeComputerId && (!this.session || this.connectionPath === 'offline')) {
       this.connectActive();
     } else if (this.session) {
-      // The link survived a short trip to the background: say we are on screen again.
+      // Aligned with v0.2.2 (17cb52af): catch up a kept link when returning to the foreground
+      // so runs/approvals/messages that finished while suspended do not stay stale.
       this.sendSessionUpdate(true);
+      this.refreshDesktopState();
+      this.refreshTasks();
+      this.resumeActiveStreams();
+      if (this.activeConversationId) {
+        this.loadHistory(this.activeConversationId);
+      }
     }
   }
 
