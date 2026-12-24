@@ -100,6 +100,11 @@ export class ApprovalTaskService {
               : undefined;
           const titleText = a.localized?.title ?? a.title ?? a.toolName ?? t('actionRequestFallback');
           const summaryText = a.localized?.summary ?? a.summary ?? a.command ?? factSummary;
+          const preflightPermissions =
+            Array.isArray(a.preflightPermissions) && a.preflightPermissions.length > 0
+              ? a.preflightPermissions.filter((p) => typeof p === 'string' && p.length > 0)
+              : undefined;
+          const outsideSandbox = a.outsideSandbox === true || a.category === 'outside_sandbox';
           return {
             id: a.id,
             botId: a.botId,
@@ -120,6 +125,8 @@ export class ApprovalTaskService {
             computerApps: compObj?.apps,
             loginDefaultCredentialId: defaultCredId,
             loginAccounts: loginAccts,
+            preflightPermissions,
+            outsideSandbox,
             policySteps: steps,
             createdAt: a.createdAt ?? new Date().toISOString(),
           };
@@ -359,7 +366,8 @@ export class ApprovalTaskService {
     groupId: string,
     workflowRunId: string,
     stepId: string,
-    action: 'retry' | 'skip' | 'accept',
+    action: 'retry' | 'skip' | 'reassign' | 'accept',
+    ownerBotId?: string,
   ): Promise<boolean> {
     if (!this.ctx.session) return false;
     try {
@@ -368,6 +376,7 @@ export class ApprovalTaskService {
         workflowRunId,
         stepId,
         action,
+        ownerBotId: action === 'reassign' && ownerBotId ? ownerBotId : undefined,
         confirmed: true,
       };
       await this.ctx.session.callJson('groups.workflow.resolve', JSON.stringify(params));
@@ -438,6 +447,8 @@ export class ApprovalTaskService {
           preauthorize: allow && opts?.preauthorize ? true : undefined,
           grantWindowsConsent: allow && opts?.grantWindowsConsent ? true : undefined,
           conversationId: approval.conversationId,
+          selectedPermissions: allow && opts?.selectedPermissions ? opts.selectedPermissions : undefined,
+          outsideSandboxScope: allow && opts?.outsideSandboxScope ? opts.outsideSandboxScope : undefined,
         };
         await this.ctx.session.callJson('approvals.resolve', JSON.stringify(params));
       }
@@ -445,6 +456,7 @@ export class ApprovalTaskService {
       hilog.warn(0x0000, 'PiBotLink', 'approvals.resolve.failed %{public}s', String(err));
       return false;
     }
+    this.ctx.answeredOnPhoneById.set(approval.id, allow ? 'allowed' : 'denied');
     this.ctx.approvals = this.ctx.approvals.filter((a) => a.id !== approval.id);
     this.ctx.notify();
     return true;

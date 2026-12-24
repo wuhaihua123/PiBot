@@ -64,7 +64,7 @@ export class TaskService {
     if (raw === 'running') return 'running';
     if (raw === 'waiting') return 'waiting_approval';
     if (raw === 'done' || raw === 'completed') return 'completed';
-    if (raw === 'failed' || raw === 'error') return 'failed';
+    if (raw === 'failed' || raw === 'error' || raw === 'timeout') return 'failed';
     if (raw === 'stopped' || raw === 'cancelled' || raw === 'aborted') return 'stopped';
     return 'completed';
   }
@@ -203,8 +203,12 @@ export class TaskService {
   }
 
   async pauseRoutine(routineId: string): Promise<void> {
+    await this.setRoutineEnabled(routineId, false);
+  }
+
+  async setRoutineEnabled(routineId: string, enabled: boolean): Promise<void> {
     if (!this.ctx.session || !routineId) return;
-    const params: RoutineSetEnabledParams = { id: routineId, enabled: false };
+    const params: RoutineSetEnabledParams = { id: routineId, enabled };
     try {
       await this.ctx.session.callJson('routines.setEnabled', JSON.stringify(params));
       await this.refreshTasks();

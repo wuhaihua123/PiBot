@@ -486,7 +486,7 @@ export struct ChatMessageItem {
             Text(t('replyFailedLabel'))
               .fontSize(11.5)
               .fontColor(this.colors().danger)
-          } else if (this.msg.runId && this.isOnline) {
+          } else if (this.msg.runId && this.isOnline && PiBotStore.get().showWorkDetails) {
             Row({ space: 4 }) {
               PiBotIcon({
                 name: 'audit',

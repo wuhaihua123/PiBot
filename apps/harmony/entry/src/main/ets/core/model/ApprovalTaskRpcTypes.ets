@@ -47,6 +47,8 @@ export interface RawPendingApproval {
   canAllowRun?: boolean;
   canPreauthorize?: boolean;
   windowsConsentOffer?: boolean;
+  preflightPermissions?: Array<string>;
+  outsideSandbox?: boolean;
   computer?: RawComputerGrantInfo | boolean;
   login?: RawLoginApprovalInfo | boolean;
   draft?: Object | boolean;
@@ -67,6 +69,8 @@ export interface ApprovalResolveRpcParams {
   preauthorize?: boolean;
   grantWindowsConsent?: boolean;
   conversationId?: string;
+  selectedPermissions?: Array<string>;
+  outsideSandboxScope?: 'once' | 'kind' | 'conversation';
 }
 
 export interface PhoneReviewRpcParams {
@@ -97,6 +101,7 @@ export interface GroupWorkflowResolveParams {
   workflowRunId: string;
   stepId: string;
   action: 'retry' | 'skip' | 'reassign' | 'accept';
+  ownerBotId?: string;
   confirmed: boolean;
 }
 

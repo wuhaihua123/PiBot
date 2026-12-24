@@ -227,6 +227,8 @@ export interface ApprovalView {
   loginDefaultCredentialId?: string;
   loginAccounts?: Array<LoginAccountOption>;
   policySteps: Array<string>;
+  preflightPermissions?: Array<string>;
+  outsideSandbox?: boolean;
   createdAt: string;
 }
 
@@ -239,6 +241,8 @@ export interface ApprovalResolveOptions {
   foregroundAsk?: boolean;
   credentialId?: string;
   reviewedDigest?: string;
+  selectedPermissions?: Array<string>;
+  outsideSandboxScope?: 'once' | 'kind' | 'conversation';
 }
 
 export interface RoutineProposalView {

@@ -25,7 +25,29 @@ export struct ChatInlineApprovalCard {
     createdAt: '',
   };
 
+  @State selectedPerms: Array<string> = [];
+  @State outsideScope: 'once' | 'kind' | 'conversation' = 'once';
+  @State answeredState: '' | 'allowed' | 'denied' = '';
+
   onToast?: (msg: string) => void;
+
+  aboutToAppear(): void {
+    if (this.approval.preflightPermissions && this.approval.preflightPermissions.length > 0) {
+      this.selectedPerms = this.approval.preflightPermissions.slice();
+    }
+    const existing = PiBotStore.get().answeredOnPhoneById.get(this.approval.id);
+    if (existing) {
+      this.answeredState = existing;
+    }
+  }
+
+  private togglePreflightPerm(perm: string): void {
+    if (this.selectedPerms.includes(perm)) {
+      this.selectedPerms = this.selectedPerms.filter((p) => p !== perm);
+    } else {
+      this.selectedPerms = [...this.selectedPerms, perm];
+    }
+  }
 
   private colors(): PiBotColors {
     return resolveColors(this.colorMode);
@@ -76,7 +98,56 @@ export struct ChatInlineApprovalCard {
           .width('100%')
       }
 
-      if (this.approval.desktopOnly) {
+      if (this.approval.preflightPermissions && this.approval.preflightPermissions.length > 0 && !this.answeredState) {
+        Flex({ wrap: FlexWrap.Wrap, space: { main: { value: 6, unit: 1 }, cross: { value: 6, unit: 1 } } }) {
+          ForEach(
+            this.approval.preflightPermissions,
+            (perm: string) => {
+              Text(this.selectedPerms.includes(perm) ? `✓ ${perm}` : perm)
+                .fontSize(12)
+                .fontColor(this.selectedPerms.includes(perm) ? '#FFFFFF' : this.colors().textSecondary)
+                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                .backgroundColor(this.selectedPerms.includes(perm) ? this.colors().accent : this.colors().bubble)
+                .borderRadius(10)
+                .onClick(() => this.togglePreflightPerm(perm))
+            },
+            (perm: string) => `${perm}_${this.selectedPerms.includes(perm)}`,
+          )
+        }
+        .width('100%')
+      }
+
+      if (this.approval.outsideSandbox && !this.answeredState) {
+        Row({ space: 6 }) {
+          Text('沙箱外授权：')
+            .fontSize(12)
+            .fontColor(this.colors().textSecondary)
+          ForEach(
+            ['once', 'kind', 'conversation'] as Array<'once' | 'kind' | 'conversation'>,
+            (scope: 'once' | 'kind' | 'conversation') => {
+              Text(scope === 'once' ? '仅此次' : scope === 'kind' ? '同类命令' : '本会话')
+                .fontSize(11.5)
+                .fontColor(this.outsideScope === scope ? '#FFFFFF' : this.colors().textPrimary)
+                .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+                .backgroundColor(this.outsideScope === scope ? this.colors().accent : this.colors().bubble)
+                .borderRadius(10)
+                .onClick(() => {
+                  this.outsideScope = scope;
+                })
+            },
+            (scope: string) => `${scope}_${this.outsideScope === scope}`,
+          )
+        }
+        .width('100%')
+      }
+
+      if (this.answeredState) {
+        Text(this.answeredState === 'allowed' ? '已在本机允许' : '已在本机拒绝')
+          .fontSize(12.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.answeredState === 'allowed' ? this.colors().ok : this.colors().danger)
+          .width('100%')
+      } else if (this.approval.desktopOnly) {
         Text(t('desktopOnlyActionHint'))
           .fontSize(12)
           .fontColor(this.colors().textSecondary)
@@ -92,7 +163,10 @@ export struct ChatInlineApprovalCard {
             .borderRadius(17)
             .onClick(async () => {
               const ok = await PiBotStore.get().decideApproval(this.approval, 'deny');
-              if (ok && this.onToast) this.onToast(t('toastDenied'));
+              if (ok) {
+                this.answeredState = 'denied';
+                if (this.onToast) this.onToast(t('toastDenied'));
+              }
             })
           Button(t('allowBtn'))
             .layoutWeight(1)
@@ -102,8 +176,14 @@ export struct ChatInlineApprovalCard {
             .fontColor(this.colors().onTone)
             .borderRadius(17)
             .onClick(async () => {
-              const ok = await PiBotStore.get().decideApproval(this.approval, 'allow');
-              if (ok && this.onToast) this.onToast(t('toastAllowed'));
+              const ok = await PiBotStore.get().decideApproval(this.approval, 'allow', {
+                selectedPermissions: this.selectedPerms.length > 0 ? this.selectedPerms : undefined,
+                outsideSandboxScope: this.approval.outsideSandbox ? this.outsideScope : undefined,
+              });
+              if (ok) {
+                this.answeredState = 'allowed';
+                if (this.onToast) this.onToast(t('toastAllowed'));
+              }
             })
           if (this.approval.rememberable) {
             Button(t('alwaysAllowBtn'))
@@ -114,8 +194,14 @@ export struct ChatInlineApprovalCard {
               .fontColor(this.colors().textPrimary)
               .borderRadius(17)
               .onClick(async () => {
-                const ok = await PiBotStore.get().decideApproval(this.approval, 'allow_remember');
-                if (ok && this.onToast) this.onToast(t('toastAlwaysAllowed'));
+                const ok = await PiBotStore.get().decideApproval(this.approval, 'allow_remember', {
+                  selectedPermissions: this.selectedPerms.length > 0 ? this.selectedPerms : undefined,
+                  outsideSandboxScope: this.approval.outsideSandbox ? this.outsideScope : undefined,
+                });
+                if (ok) {
+                  this.answeredState = 'allowed';
+                  if (this.onToast) this.onToast(t('toastAlwaysAllowed'));
+                }
               })
           }
         }

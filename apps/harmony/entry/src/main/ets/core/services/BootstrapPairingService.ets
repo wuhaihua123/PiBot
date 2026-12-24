@@ -163,6 +163,11 @@ export class BootstrapPairingService {
     qr: string,
     onStage?: (stage: string) => void,
   ): Promise<PairWithDesktopResult> {
+    // Aligned with v0.3.0 (3d62346c): check the 16-computer limit before contacting the computer
+    // so the desktop does not record a paired phone that cannot be saved locally.
+    if (this.ctx.computers.length >= 16) {
+      throw new Error(t('pairLimitReached'));
+    }
     return await pairWithDesktop(
       qr,
       this.resolveDeviceName(),

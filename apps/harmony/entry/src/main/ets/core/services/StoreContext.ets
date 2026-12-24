@@ -53,11 +53,13 @@ export interface StoreContext {
   loadingHistoryConvId: string | null;
   loadingOlderConvId: string | null;
   approvals: Array<ApprovalView>;
+  answeredOnPhoneById: Map<string, 'allowed' | 'denied'>;
   routineProposals: Array<RoutineProposalView>;
   heldPlans: Array<HeldPlanView>;
   dreamSummary: DreamSummaryView | null;
   nowItems: Array<NowItemView>;
   desktopVersion: string;
+  showWorkDetails: boolean;
   lastRttMs: number;
   supportsRoutineProposals: boolean;
   supportsGroupEvidence: boolean;

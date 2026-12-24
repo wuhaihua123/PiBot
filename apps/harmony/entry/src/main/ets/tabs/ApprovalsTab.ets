@@ -23,6 +23,7 @@ export struct ApprovalsTab {
   @State heldPlans: Array<HeldPlanView> = [];
   @State dreamSummary: DreamSummaryView | null = null;
   @State nowItems: Array<NowItemView> = [];
+  @State inboxSegment: 'all' | 'pending' | 'now' = 'all';
   @State uiLang: 'zh' | 'en' = getLanguage();
 
   private unsubscribe: (() => void) | null = null;
@@ -119,7 +120,50 @@ export struct ApprovalsTab {
                 .borderRadius(14)
             }
 
-            if (this.dreamSummary) {
+            Row({ space: 6 }) {
+              Text(this.uiLang === 'zh' ? '全部' : 'All')
+                .layoutWeight(1)
+                .height(30)
+                .textAlign(TextAlign.Center)
+                .fontSize(12.5)
+                .fontWeight(this.inboxSegment === 'all' ? FontWeight.Medium : FontWeight.Regular)
+                .fontColor(this.inboxSegment === 'all' ? this.colors().textPrimary : this.colors().textSecondary)
+                .backgroundColor(this.inboxSegment === 'all' ? this.colors().card : Color.Transparent)
+                .borderRadius(9)
+                .onClick(() => {
+                  this.inboxSegment = 'all';
+                })
+              Text(this.uiLang === 'zh' ? '待处理' : 'Pending')
+                .layoutWeight(1)
+                .height(30)
+                .textAlign(TextAlign.Center)
+                .fontSize(12.5)
+                .fontWeight(this.inboxSegment === 'pending' ? FontWeight.Medium : FontWeight.Regular)
+                .fontColor(this.inboxSegment === 'pending' ? this.colors().textPrimary : this.colors().textSecondary)
+                .backgroundColor(this.inboxSegment === 'pending' ? this.colors().card : Color.Transparent)
+                .borderRadius(9)
+                .onClick(() => {
+                  this.inboxSegment = 'pending';
+                })
+              Text(this.uiLang === 'zh' ? '此刻' : 'Now')
+                .layoutWeight(1)
+                .height(30)
+                .textAlign(TextAlign.Center)
+                .fontSize(12.5)
+                .fontWeight(this.inboxSegment === 'now' ? FontWeight.Medium : FontWeight.Regular)
+                .fontColor(this.inboxSegment === 'now' ? this.colors().textPrimary : this.colors().textSecondary)
+                .backgroundColor(this.inboxSegment === 'now' ? this.colors().card : Color.Transparent)
+                .borderRadius(9)
+                .onClick(() => {
+                  this.inboxSegment = 'now';
+                })
+            }
+            .width('100%')
+            .padding(3)
+            .backgroundColor(this.colors().bubble)
+            .borderRadius(12)
+
+            if (this.dreamSummary && this.inboxSegment !== 'pending') {
               Column({ space: 8 }) {
                 Row() {
                   Text(this.uiLang === 'zh' ? '夜间记忆整理' : 'Nightly memory tidy-up')
@@ -173,7 +217,7 @@ export struct ApprovalsTab {
               .shadow({ radius: 10, color: this.colors().shadowColor, offsetY: 1 })
             }
 
-            if (this.nowItems.length > 0) {
+            if (this.nowItems.length > 0 && this.inboxSegment !== 'pending') {
               Column({ space: 8 }) {
                 Text(this.uiLang === 'zh' ? '此刻动态 · Now' : 'Now')
                   .fontSize(13.5)
@@ -225,7 +269,7 @@ export struct ApprovalsTab {
               .width('100%')
             }
 
-            if (this.heldPlans.length > 0) {
+            if (this.heldPlans.length > 0 && this.inboxSegment !== 'now') {
               Column({ space: 10 }) {
                 Text(this.tr('heldPlansTitle'))
                   .fontSize(13.5)

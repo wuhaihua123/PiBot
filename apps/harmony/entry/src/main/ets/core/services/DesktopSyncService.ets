@@ -230,8 +230,14 @@ export class DesktopSyncService {
       const rtt = Math.max(1, Date.now() - t0);
       this.ctx.lastRttMs = rtt;
       try {
-        const about = JSON.parse(raw) as AppAboutResult;
-        if (about?.version) this.ctx.desktopVersion = about.version;
+        const about = JSON.parse(raw) as Record<string, Object>;
+        if (typeof about['version'] === 'string' && about['version']) {
+          this.ctx.desktopVersion = about['version'] as string;
+        }
+        // Aligned with v0.3.0 (cd28c280): respect desktop's "Show work details" setting.
+        if (typeof about['showWorkDetails'] === 'boolean') {
+          this.ctx.showWorkDetails = about['showWorkDetails'] as boolean;
+        }
       } catch {
         // Ignore parse error; RTT measurement succeeded.
       }

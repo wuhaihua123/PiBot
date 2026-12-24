@@ -131,11 +131,13 @@ export class PiBotStore implements StoreContext {
   loadingHistoryConvId: string | null = null;
   loadingOlderConvId: string | null = null;
   approvals: Array<ApprovalView> = [];
+  answeredOnPhoneById: Map<string, 'allowed' | 'denied'> = new Map();
   routineProposals: Array<RoutineProposalView> = [];
   heldPlans: Array<HeldPlanView> = [];
   dreamSummary: DreamSummaryView | null = null;
   nowItems: Array<NowItemView> = [];
   desktopVersion: string = '';
+  showWorkDetails: boolean = true;
   lastRttMs: number = -1;
   supportsRoutineProposals: boolean = false;
   supportsGroupEvidence: boolean = false;
@@ -662,7 +664,7 @@ export class PiBotStore implements StoreContext {
   async listGroupEvidence(groupId: string, workflowRunId: string, stepId: string): Promise<Array<GroupEvidenceItemView>> { return this.approvalTaskSvc.listGroupEvidence(groupId, workflowRunId, stepId); }
   async fetchApprovalPhoneReview(approvalId: string): Promise<PhoneDraftReviewView | null> { return this.approvalTaskSvc.fetchApprovalPhoneReview(approvalId); }
   async readGroupEvidenceThumbnail(groupId: string, workflowRunId: string, stepId: string, id: string): Promise<string | null> { return this.approvalTaskSvc.readGroupEvidenceThumbnail(groupId, workflowRunId, stepId, id); }
-  async resolveGroupWorkflow(groupId: string, workflowRunId: string, stepId: string, action: 'retry' | 'skip' | 'accept'): Promise<boolean> { return this.approvalTaskSvc.resolveGroupWorkflow(groupId, workflowRunId, stepId, action); }
+  async resolveGroupWorkflow(groupId: string, workflowRunId: string, stepId: string, action: 'retry' | 'skip' | 'reassign' | 'accept', ownerBotId?: string): Promise<boolean> { return this.approvalTaskSvc.resolveGroupWorkflow(groupId, workflowRunId, stepId, action, ownerBotId); }
   async decideApproval(approval: ApprovalView, decision: 'allow' | 'deny' | 'allow_remember', options?: ApprovalResolveOptions): Promise<boolean> { return this.approvalTaskSvc.decideApproval(approval, decision, options); }
   async refreshDreamSummary(): Promise<void> { return this.approvalTaskSvc.refreshDreamSummary(); }
   async undoDreamSummary(id: string): Promise<boolean> { return this.approvalTaskSvc.undoDreamSummary(id); }
@@ -673,6 +675,7 @@ export class PiBotStore implements StoreContext {
   async retryRoutineCheck(routineId: string): Promise<void> { return this.taskSvc.retryRoutineCheck(routineId); }
   async allowRoutineCheckAccess(routineId: string): Promise<boolean> { return this.taskSvc.allowRoutineCheckAccess(routineId); }
   async pauseRoutine(routineId: string): Promise<void> { return this.taskSvc.pauseRoutine(routineId); }
+  async setRoutineEnabled(routineId: string, enabled: boolean): Promise<void> { return this.taskSvc.setRoutineEnabled(routineId, enabled); }
   async pauseAllRoutines(hours: number): Promise<void> { return this.taskSvc.pauseAllRoutines(hours); }
   async resumeAllRoutines(): Promise<void> { return this.taskSvc.resumeAllRoutines(); }
   async loadCachedRecords(): Promise<void> { return this.recordsSyncSvc.loadCachedRecords(); }

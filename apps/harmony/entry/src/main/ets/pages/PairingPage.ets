@@ -309,6 +309,17 @@ struct PairingPage {
             .borderRadius(20)
             .shadow({ radius: 10, color: this.colors().shadowColor, offsetY: 2 })
 
+          Text(
+            this.uiLang === 'zh'
+              ? '提示：配对后可在电脑端开启「防休眠」，避免电脑合盖或息屏后手机失联。'
+              : 'Tip: Enable Keep-Awake on your computer after pairing so your phone stays connected.',
+          )
+            .fontSize(12.5)
+            .lineHeight(18)
+            .fontColor(this.colors().textSecondary)
+            .textAlign(TextAlign.Center)
+            .width('100%')
+
           Row({ space: 12 }) {
             Button(this.tr('pairMismatchCancel'))
               .layoutWeight(1)

@@ -90,6 +90,14 @@ export struct TasksTab {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
   }
 
+  private totalSavedChecks(): number {
+    let sum = 0;
+    for (const c of this.routineChecks) {
+      sum += c.skippedChecks;
+    }
+    return sum;
+  }
+
   private activeTasks(): Array<TaskRunView> {
     return this.tasks.filter(
       (task) =>
@@ -332,15 +340,26 @@ export struct TasksTab {
               if (this.routineChecks.length > 0) {
                 ForEach(this.routineChecks, (entry: RoutineCheckEntryView) => {
                   Column({ space: 6 }) {
-                    Row() {
-                      Text(entry.name || this.tr('sectionRoutines'))
-                        .fontSize(15)
-                        .fontWeight(FontWeight.Medium)
-                        .fontColor(this.colors().textPrimary)
-                        .layoutWeight(1)
-                      Text(entry.botName)
-                        .fontSize(12)
-                        .fontColor(this.colors().textSecondary)
+                    Row({ space: 8 }) {
+                      Column({ space: 2 }) {
+                        Text(entry.name || this.tr('sectionRoutines'))
+                          .fontSize(15)
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor(this.colors().textPrimary)
+                        Text(entry.botName)
+                          .fontSize(12)
+                          .fontColor(this.colors().textSecondary)
+                      }
+                      .layoutWeight(1)
+                      .alignItems(HorizontalAlign.Start)
+
+                      Toggle({ type: ToggleType.Switch, isOn: entry.enabled })
+                        .selectedColor(this.colors().accent)
+                        .onChange((isOn: boolean) => {
+                          if (isOn !== entry.enabled) {
+                            PiBotStore.get().setRoutineEnabled(entry.routineId, isOn);
+                          }
+                        })
                     }
                     .width('100%')
 
@@ -400,9 +419,25 @@ export struct TasksTab {
                   .width('100%')
                   .padding(14)
                   .backgroundColor(this.colors().card)
+                  .border({
+                    width: entry.failureNoticeActive ? 1 : 0.5,
+                    color: entry.failureNoticeActive ? this.colors().danger : this.colors().border,
+                  })
                   .borderRadius(18)
                   .shadow({ radius: 10, color: this.colors().shadowColor, offsetY: 1 })
-                }, (entry: RoutineCheckEntryView) => `${entry.routineId}_${entry.totalChecks}_${entry.failureNoticeActive}_${entry.canAllowAccess}`)
+                }, (entry: RoutineCheckEntryView) => `${entry.routineId}_${entry.enabled}_${entry.totalChecks}_${entry.failureNoticeActive}_${entry.canAllowAccess}`)
+
+                if (this.totalSavedChecks() > 0) {
+                  Text(
+                    this.uiLang === 'zh'
+                      ? `例行预检已跳过 ${this.totalSavedChecks()} 次无变化检查，节省 AI 唤醒成本`
+                      : `Check-first skipped ${this.totalSavedChecks()} unchanged checks, saving AI runs`,
+                  )
+                    .fontSize(12)
+                    .fontColor(this.colors().textSecondary)
+                    .width('100%')
+                    .padding({ left: 6, right: 6, top: 2 })
+                }
               }
 
               if (this.showPausePicker && !this.isRoutinesPaused()) {

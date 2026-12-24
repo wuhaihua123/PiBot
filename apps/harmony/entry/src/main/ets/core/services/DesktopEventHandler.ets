@@ -94,12 +94,15 @@ export class DesktopEventHandler {
       eventName === 'chat.message' ||
       eventName === 'chat.done' ||
       eventName === 'chat.error' ||
+      eventName === 'chat.stopped' ||
       eventName === 'sidebar.changed'
     ) {
       const targetId = payload.groupId ?? payload.botId ?? this.ctx.activeConversationId;
-      if (targetId && (eventName === 'chat.done' || eventName === 'chat.error')) {
+      if (targetId && (eventName === 'chat.done' || eventName === 'chat.error' || eventName === 'chat.stopped')) {
         this.ctx.activeRunIdByConv.delete(targetId);
         this.ctx.compactionProgressByConv.delete(targetId);
+        // Aligned with v0.3.0 (a6be53d0): settle stopped/failed replies in task records too.
+        this.ctx.refreshTasks();
       }
       if (targetId && targetId === this.ctx.activeConversationId) {
         this.ctx.loadHistory(targetId);
