@@ -10,7 +10,7 @@
 
 <p align="center">
   <a href="LICENSE"><img alt="License: Apache-2.0" src="https://img.shields.io/badge/license-Apache--2.0-blue"></a>
-  <a href="https://github.com/w01fb0ss/PiBot/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/w01fb0ss/PiBot?include_prereleases"></a>
+  <a href="https://github.com/pibotspace/PiBot/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/pibotspace/PiBot?include_prereleases"></a>
   <img alt="Platforms" src="https://img.shields.io/badge/platform-macOS%20%7C%20Windows%20%7C%20Linux%20%7C%20Android-lightgrey">
   <a href="https://pibot.space"><img alt="Website" src="https://img.shields.io/badge/website-pibot.space-8b5cf6"></a>
   <a href="https://pibot.space/cn/guides/"><img alt="文档" src="https://img.shields.io/badge/docs-pibot.space%2Fcn%2Fguides-0ea5e9"></a>
@@ -44,39 +44,14 @@ Pi Bot 是一个桌面应用：一群有名字的 Bot 在你自己的电脑上�
 
 ## 最近更新
 
-**v0.2.1**
-- **界面语言包**：除了中文和 English，可以在「设置 › 通用 › 语言包」导出英文原文、翻译后导入，手机也跟着显示；也可以直接让 Pi 切换、导入、删除或制作语言包。审批、权限和密钥相关的文字始终保留英文。
-- **优先用你自己的浏览器**：说用 Chrome、Edge 或 Firefox 时，Bot 先通过 Pi Bot 插件在你的浏览器里操作，带着你的登录，能输入、按快捷键、上传文件、等网页请求完成、点网站自己画的按钮；插件做不了的才改用操作电脑，而且在弹卡片之前就判断好。
-- **模型**：OpenRouter 一键连接，不用复制 Key（免费账户从免费模型开始）；话题和群任务的模型旁边就能设思考强度；DeepSeek Harness 可以作为外部 Agent 加成 Bot（预览），命令照样走 Pi Bot 的审批。
-- **文件更安全、运行更顺**：Bot 删除的文件默认进系统回收站，随时能找回；例行任务能沿用你允许过的访问令牌；整理长对话时显示正在整理第几段；群计划每个完成的步骤列出交付的文件。
-- **更多**：三个平台（含 Windows）都能直接读旧版 Office（`.doc`/`.xls`/`.ppt`/`.rtf`）；Windows 更新时显示「正在更新 Pi Bot…」；比 Bot 先到的短信验证码不再漏掉；官网 Mac 安装包经 Apple 公证；社区修复了 Windows 路径、OpenCode、定时日期和文件夹监视的问题。
+**v0.3.0**
+- **少弹卡片，照样安全**：沙箱里能撤回的命令默认不再逐条问，只读查看工作文件夹外的文件也不问，但这条命令不能联网（Windows 用 WSL2 或 Windows 沙箱隔离命令）。命令要离开沙箱时，Pi Bot 先判断它要做什么，审批卡也会说清为什么问（#77）——装依赖、跑测试可以选「以后都允许」，对外发送、花钱、永久删除仍然每次都问。
+- **界面重新排过**：文件夹、模型和思考强度移到输入框下方，要你处理的事集中在一处，设置改成可搜索的整页，头像颜色也能自己选。在任何应用里按 Option + Space（Windows / Linux 是 Alt + Space）就能快速提问，输入 @ 换 Bot，还能从菜单栏或托盘查看进度、暂停例行任务。
+- **聊天和群聊**：可以让 Bot 重新回答、改了消息再发，排队的消息也能改，每条回复下方的一行收据写明看了什么、做了什么、花了多少。群聊可以从三种分工模板开始，某一步没通过时用一张卡决定怎么办，结束后汇总步骤、成员和文件。
+- **更多工作位置**：新增 GitHub Copilot、Kimi Code、Qwen Code、Cline 和 Windows 上装在 WSL 里的外部 Agent，没有模型 Key 也能用，还能让 Bot 在 SSH 主机或 WSL 里干活。手机 App 改成五个标签，能直接开关例行任务，安卓官网版还可以让 Bot 操作手机（默认关闭）。
+- **更多**：例行任务能接 Webhook，「先检查」减少了误报，待办、例行任务和记录三页重做，新增可选的判断模型 Jev（默认关闭），欢迎页和连接页更简单。高风险操作能在灵动岛上审批，撤回文件改动后短时间内还能恢复，另有多项稳定性修复和 Electron 44.9.1 的安全修复。
 
-**v0.2.0**
-- **通讯软件接入**：在「设置 › 远程访问 › 通讯软件」接入 Telegram、飞书、企业微信、钉钉、Slack 和 Discord，直接从你电脑向外连接（不经 Pi Bot 服务器），在聊天里找 Bot、用 `/` 切换、点审批卡、收发图片和文件。
-- **手机处理全部审批与 iOS 版**：操作电脑授权、登录选账号、代发草稿、例行任务确认全都能在手机上点；iPhone 版已在 [TestFlight](https://testflight.apple.com/join/uUHRmfsu) 公开测试。
-- **例行任务少打扰**：审批默认「以后这个任务都允许」，任务卡白话列出能做什么、随时逐条撤回；每个任务可单独开「自动批准」、只允许操作某个应用（如日历）；第一次运行即试运行，单步卡住事后可「允许并补跑这一步」。
-- **编程 Agent、Pi 建 Bot 与本机记忆**：Codex 每条命令走 Pi Bot 审批卡（支持隔离外运行一次与工作收据用量）；一句话或发图/视频让 Pi 建好 Bot、内置生图；本机记忆新增关系图、白话审批卡与参考层溢出；操作电脑时灵动岛可随时暂停/停止并支持 `Esc` 急停；群聊统筹自己推进并把成品发回群里。
-- **更多**：内置只读抖音连接、macOS/Linux 支持旧版 Office（`.doc`/`.xls`/`.ppt`）、可选 You.com 联网搜索、macOS 正式公证签名，以及 Windows 和 Linux（Ubuntu 24.04）多项修复。
-
-**v0.1.3**
-- 外部 Agent（Claude Code、Codex、Antigravity、Cursor）能用和普通 Bot 一样的 Pi Bot 工具，权限和审计一样。
-- 审批卡片先写为什么要问，新增「这一轮都允许」；Pi 派活时可以让这个任务里的操作自动批准。
-- 群计划可以走「文案 → 出图 → 视频」：图片按要求的比例，视频参数按模型自动调整，几段合成一条成片，失败的视频一键重试。
-- 手机和执行端显示直连还是中继、原因和延迟，睡眠唤醒后自动恢复；iOS 版完成适配，可以[自己编译](apps/mobile/docs/ios-build.zh-CN.md)。
-
-**v0.1.2**
-- 灵动岛可以拖到屏幕任意位置并记住位置，在设置里调透明度。
-- 桌面和安卓都放开了 6 人建群上限。
-- 参数格式更复杂的第三方 MCP 工具（比如邮箱）能正常用了；群计划的恢复和执行回执更稳。
-
-**v0.1.1**
-- 本机 Magpie 网关支持图片和视频模型；联网搜索新增 Keenable。
-- 技能导入上限放宽、技能可一键给「所有 Bot」，修复 Windows 上灵动岛和浏览器扩展的问题。
-
-**v0.1.0**，第一个公开 Beta：导入 ChatGPT、Claude、Gemini 的导出记录，或 Claude Code、Codex、Cursor、OpenCode、Antigravity
-的会话；Pi 把任务派给 Bot 和群；灵动岛和 Pi Bot 浏览器扩展；生图、生视频和媒体工作台。
-
-[全部版本](https://github.com/w01fb0ss/PiBot/releases) · [官网更新说明](https://pibot.space/cn/releases/)
+历史版本：[官网更新说明](https://pibot.space/cn/releases/) · [GitHub 全部版本](https://github.com/pibotspace/PiBot/releases)
 
 ## 能做什么
 
@@ -88,10 +63,10 @@ Pi Bot 是一个桌面应用：一群有名字的 Bot 在你自己的电脑上�
 - **例行任务与待办**：定时、文件夹触发、连接事件触发的任务。
 - **连接**：应用、MCP 服务、技能和知识库。
 - **模型**：Ollama 本地模型、OpenRouter、自带 API Key，以及支持的订阅登录。
-- **更多设备（可选）**：Android 手机 App、装在其他电脑或服务器上的执行端、可以自建的中继，以及通过 ACP 在编辑器里使用。
+- **更多设备（可选）**：Android 手机 App、其他电脑或服务器上的工作位置、可以自建的中继，以及通过 ACP 在编辑器里使用。
 - **社区客户端**：[HarmonyOS NEXT](../../tree/community/harmony)（非官方，作者维护）
 
-Pi Bot 支持 macOS 13 Ventura 及以上、Windows 10 / 11 和 64 位 Linux。没有遥测，Pi Bot 自己的服务器收不到你的聊天和文件。除了你选的模型服务商，只在检查更新、Bot 访问网站和搜索、以及你打开的功能（手机、执行端、连接）时联网，打开前会说明。
+Pi Bot 支持 macOS 13 Ventura 及以上、Windows 10 / 11 和 64 位 Linux。没有遥测，Pi Bot 自己的服务器收不到你的聊天和文件。除了你选的模型服务商，只在检查更新、Bot 访问网站和搜索、以及你打开的功能（手机、工作位置、连接）时联网，打开前会说明。
 每一项对外连接见 [docs/privacy](docs/privacy/zh/outbound-connections.md)。
 
 ## 安装
@@ -110,7 +85,7 @@ Pi Bot 支持 macOS 13 Ventura 及以上、Windows 10 / 11 和 64 位 Linux。�
 需要 [`.nvmrc`](.nvmrc) 里的 Node 版本和 pnpm 12。
 
 ```sh
-git clone https://github.com/w01fb0ss/PiBot.git
+git clone https://github.com/pibotspace/PiBot.git
 cd PiBot
 nvm use
 pnpm install
@@ -132,10 +107,10 @@ pnpm dev        # 开发模式启动桌面应用
 |---|---|
 | `apps/desktop` | Electron 应用（主进程、界面、打包） |
 | `apps/mobile` | Android App（React Native + Expo） |
-| `apps/relay` | 手机和执行端连接用的中继（Cloudflare Worker） |
-| `apps/runner`、`apps/cli` | 无界面执行端和命令行入口 |
+| `apps/relay` | 手机和工作位置连接用的中继（Cloudflare Worker） |
+| `apps/runner`、`apps/cli` | 无界面的工作位置程序（runner）和命令行入口 |
 | `apps/plugins` | 内置插件（MCP 和 / 或技能） |
-| `packages/teams/builtin` | 随应用打包、离线可用的角色和群；完整角色库在 [pibot-roles](https://github.com/w01fb0ss/pibot-roles) |
+| `packages/teams/builtin` | 随应用打包、离线可用的角色和群；完整角色库在 [pibot-roles](https://github.com/pibotspace/pibot-roles) |
 | `packages/*` | 大脑和各项能力，分五层，见 [AGENTS.md](AGENTS.md) |
 | `docs/guide`、`docs/privacy` | 使用指南和对外连接说明 |
 | `tests`、`tools` | 端到端验收、假模型和开发工具 |
@@ -158,11 +133,11 @@ agent 内核是 [pi](https://github.com/earendil-works/pi)，作为锁定版本�
 
 ## Star 趋势
 
-<a href="https://www.star-history.com/#w01fb0ss/PiBot&Date">
+<a href="https://www.star-history.com/#pibotspace/PiBot&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=w01fb0ss/PiBot&type=Date&theme=dark" />
-    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=w01fb0ss/PiBot&type=Date" />
-    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=w01fb0ss/PiBot&type=Date" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=pibotspace/PiBot&type=Date&theme=dark" />
+    <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=pibotspace/PiBot&type=Date" />
+    <img alt="Star History Chart" src="https://api.star-history.com/svg?repos=pibotspace/PiBot&type=Date" />
   </picture>
 </a>
 

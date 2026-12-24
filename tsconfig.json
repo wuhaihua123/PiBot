@@ -95,6 +95,12 @@
       "path": "./packages/import-contract"
     },
     {
+      "path": "./packages/judgment"
+    },
+    {
+      "path": "./packages/judgment-contract"
+    },
+    {
       "path": "./packages/link"
     },
     {

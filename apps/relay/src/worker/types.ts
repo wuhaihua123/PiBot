@@ -5,6 +5,8 @@ export interface RelayEnv {
   ROOMS: DurableObjectNamespace;
   CONNECTION_LIMITER?: RateLimitBinding;
   PUSH_LIMITER?: RateLimitBinding;
+  PUSH_IP_LIMITER?: RateLimitBinding;
+  PUSH_TOKEN_LIMITER?: RateLimitBinding;
   EXPO_ACCESS_TOKEN?: string;
   HARMONY_PUSH_PROJECT_ID?: string;
   HARMONY_PUSH_ACCESS_TOKEN?: string;
